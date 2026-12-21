@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds build/Tyler.app with the command line tools alone (no Xcode needed).
-# SIGN_ID names a code signing identity; without one the local certificate is used if it
-# exists, and otherwise the app is signed ad hoc.
+# SIGN_ID names a code signing identity. Without one, the author's local certificate is used
+# on his Mac, and anywhere else the app is signed ad hoc.
 set -eu
 cd "$(dirname "$0")"
 

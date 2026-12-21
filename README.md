@@ -1,65 +1,83 @@
+<img src="docs/icon.png" width="128" alt="Tyler's icon: a tall white piece and two smaller ones on a dark plate">
+
 # Tyler
 
-App de barra de menús para macOS que coloca la ventana activa en tercios, mitades o en el centro de la pantalla, con atajos o desde un selector visual, y que guarda grupos de apps colocadas (workspaces) para volver a ponerlas con un atajo.
+[Español](README.es.md)
 
-## Comandos
+A small macOS menu bar app that puts the window in front in a third, a half or the middle of the screen, with a shortcut or from a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
 
-| Comando | Qué hace | Atajo |
+I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,400 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
+
+<img src="docs/menu.png" width="184" alt="The menu: a grid of eight layout diagrams, with Last Third highlighted">
+
+## Commands
+
+| Command | What it does | Shortcut |
 | --- | --- | --- |
-| First Third | Tercio izquierdo | ⌃⌥← |
-| Center Third | Tercio central | ⌃⌥↑ |
-| Last Third | Tercio derecho | ⌃⌥→ |
-| Restore | Vuelve al tamaño anterior | ⌃⌥↓ |
-| Left Half | Mitad izquierda | ⌃⌥⇧← |
-| Right Half | Mitad derecha | ⌃⌥⇧→ |
-| Expand | Casi toda la pantalla, centrada (90 %) | ⌃⌥⇧↑ |
-| Center | Ventana pequeña en el centro (60 %) | ⌃⌥⇧↓ |
+| First Third | Left third | ⌃⌥← |
+| Center Third | Middle third | ⌃⌥↑ |
+| Last Third | Right third | ⌃⌥→ |
+| Restore | Back to the size the window had | ⌃⌥↓ |
+| Left Half | Left half | ⌃⌥⇧← |
+| Right Half | Right half | ⌃⌥⇧→ |
+| Expand | Almost the whole screen, centred (90 %) | ⌃⌥⇧↑ |
+| Center | A smaller window in the middle (60 %) | ⌃⌥⇧↓ |
 
-Los tercios van en las flechas con ⌃⌥; las mismas flechas con ⇧ hacen las mitades y los tamaños. Todos los atajos se cambian en Ajustes.
+Thirds are on the arrows with ⌃⌥; the same arrows with ⇧ give halves and sizes. Every shortcut can be changed in Settings.
 
-## El menú
+## Install
 
-El icono de la barra abre una rejilla con un dibujo por comando. Al pasar el puntero, la línea de arriba dice el nombre y el atajo; un clic coloca la ventana que esté delante. Mientras no se señala nada, esa línea dice de qué app es la ventana que se va a mover. Debajo están los workspaces guardados y «Save Windows as Workspace…».
-
-## Workspaces
-
-Un workspace es una lista de apps, cada una con su sitio: WhatsApp en el primer tercio y Slack en los otros dos, por ejemplo.
-
-- **Guardar:** se colocan las ventanas como se quieran y se elige «Save Windows as Workspace…» en el menú, o «Save Current Windows as a Workspace» en Ajustes. Tyler guarda una ventana por app de las que se ven en esa pantalla; las que están tapadas por otras se quedan fuera. Si una ventana coincide con una posición (un tercio, una mitad), la guarda como esa posición; si no, la guarda tal cual está («As Saved»).
-- **Aplicar:** con su atajo (el primero recibe ⌃⌥1, el segundo ⌃⌥2…), desde el menú o con Apply en Ajustes. Cada app va a su sitio en la pantalla que se esté usando; las que están cerradas se abren y se colocan en cuanto tienen ventana. La primera app de la lista queda delante.
-- **Editar:** en Ajustes → Workspaces se cambia el nombre, el atajo y la posición de cada app, se quitan apps o se añade cualquiera de las que estén abiertas.
-
-Límites: mueve una ventana por app (la principal); una ventana a pantalla completa se deja como está; y si la ventana de una app está en otro escritorio de Mission Control, macOS cambia a ese escritorio en vez de traerla, porque no hay forma pública de mover ventanas entre escritorios.
-
-## Ajustes
-
-Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marcha. Tienen tres pestañas:
-
-- **Shortcuts:** clic en un atajo y se pulsan las teclas nuevas. Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa.
-- **Workspaces:** los grupos guardados.
-- **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), Launch at login y el botón que devuelve atajos y tamaños a los de fábrica (los workspaces no se tocan).
-
-Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tyler`).
-
-## Compilar y abrir
+There is no download: you build it yourself, which takes one command and a few seconds. You need a Mac with Apple silicon, macOS 13 or later, and Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed.
 
 ```bash
-./build.sh
+git clone https://github.com/pdepablocom/tyler.git && cd tyler && ./build.sh
 ```
 
 ```bash
 open build/Tyler.app
 ```
 
-Solo hacen falta las Command Line Tools; no hace falta Xcode. `build.sh` compila para Apple silicon, dibuja el icono, firma y pasa las comprobaciones de geometría (`Tyler --selftest`).
+The first time, turn Tyler on in System Settings → Privacy & Security → Accessibility. Without that permission it cannot move windows. Move `build/Tyler.app` to Applications if you want to keep it there.
 
-La primera vez hay que activar Tyler en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. Sin ese permiso no puede mover ventanas.
+It has only been used on macOS 27.
 
-`build.sh` firma con el certificado local «P de Pablo Local Signing» del llavero de inicio de sesión, así que el permiso se conserva al recompilar. En un Mac sin ese certificado la app se firma ad hoc: macOS la trata como nueva en cada compilación y hay que quitar Tyler de la lista de Accesibilidad y añadirla otra vez. `SIGN_ID="nombre" ./build.sh` firma con otra identidad.
+### Keeping the permission when you rebuild
 
-## Desde la terminal
+Without a signing identity the app is signed ad hoc, and macOS treats every build as a new app: after each rebuild you have to remove Tyler from the Accessibility list and add it again. To avoid that, create a self-signed code signing certificate once (Keychain Access → Certificate Assistant → Create a Certificate…, type Code Signing) and build with it:
 
-Con Tyler abierta, el mismo ejecutable le pasa órdenes y escribe lo que ha pasado:
+```bash
+SIGN_ID="the name of your certificate" ./build.sh
+```
+
+## The menu
+
+The menu bar icon opens a grid with one diagram per command. Pointing at one shows its name and shortcut on the top line; a click places the window in front. While nothing is pointed at, that line names the app whose window will move. Below the grid are your saved workspaces and "Save Workspace…".
+
+## Workspaces
+
+A workspace is a list of apps, each with its place: WhatsApp in the first third and Slack in the other two, for example.
+
+<img src="docs/workspaces.png" width="460" alt="Settings, Workspaces tab: a workspace with WhatsApp in the first third and Slack in the last two thirds">
+
+- **Save:** arrange your windows and choose "Save Workspace…" in the menu, or "Save Current Windows as a Workspace" in Settings. Tyler saves one window per app from the ones you can see on that screen; windows buried under others are left out. A window that matches a position (a third, a half) is saved as that position; otherwise it is saved exactly where it is ("As Saved").
+- **Apply:** with its shortcut (the first one gets ⌃⌥1, the second ⌃⌥2…), from the menu, or with Apply in Settings. Every app goes to its place on the screen you are using; the ones that are closed are opened and placed as soon as they have a window. The first app of the list ends up in front.
+- **Edit:** in Settings → Workspaces you change the name, the shortcut and each app's position, remove apps, or add any app that is open.
+
+Limits: it moves one window per app (the main one); a full-screen window is left alone; and if an app's window is on another Mission Control desktop, macOS switches to that desktop instead of bringing the window, because there is no public way to move windows between desktops.
+
+## Settings
+
+Open them from the menu (⌘,) or by opening Tyler again while it is running. There are three tabs:
+
+- **Shortcuts:** click a shortcut and press the new keys. Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so.
+- **Workspaces:** your saved groups.
+- **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), Launch at login, and a button that restores the default shortcuts and sizes (workspaces are not touched).
+
+The values are kept in the app's preferences (`defaults read com.pdepablo.tyler`).
+
+## From a terminal
+
+While Tyler is running, the same executable passes it commands and prints what happened:
 
 ```bash
 build/Tyler.app/Contents/MacOS/Tyler status
@@ -69,31 +87,32 @@ build/Tyler.app/Contents/MacOS/Tyler status
 build/Tyler.app/Contents/MacOS/Tyler left-half
 ```
 
-- `status` dice si tiene permiso de Accesibilidad, dónde está el icono y qué atajos ha rechazado el sistema.
-- `shortcuts` lista el atajo de cada comando.
-- `settings` abre la ventana de ajustes.
-- `workspaces` lista los workspaces guardados, `capture` dice qué ventanas guardaría ahora mismo (sin guardar nada) y `apply <nombre>` aplica uno.
-- El id de un comando (`first-third`, `center-third`, `last-third`, `restore`, `left-half`, `right-half`, `expand`, `center`) mueve la ventana que esté delante y devuelve de dónde a dónde.
+- `status` says whether it has Accessibility access, where its icon is, and which shortcuts the system refused.
+- `shortcuts` lists every command's shortcut.
+- `settings` opens the Settings window.
+- `workspaces` lists the saved workspaces, `capture` says which windows it would save right now (without saving anything), and `apply <name>` applies one.
+- A command's id (`first-third`, `center-third`, `last-third`, `restore`, `left-half`, `right-half`, `expand`, `center`) moves the window in front and reports from where to where.
 
-Para revisar la interfaz sin abrirla, `Tyler --render-ui <carpeta>` dibuja la rejilla del menú y las tres pestañas de ajustes en PNG.
+To look at the interface without opening it, `Tyler --render-ui <folder>` draws the menu's grid and the three Settings tabs into PNGs.
 
-## Icono
+## Make it yours
 
-Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y con esquinas de squircle. En el icono de la app las tres son láminas de cristal blanco, cada una a su altura sobre la placa: el canto recoge la luz arriba a la izquierda y la suelta abajo a la derecha, y debajo proyecta su sombra y un poco de luz. Todo en grises, sin color. macOS añade encima el brillo del contorno. La barra de menús usa el mismo dibujo en plano. Todo sale de `Sources/Icon.swift`; los valores del cristal están en `Icon.Glass`.
-
-## Código
-
-| Archivo | Qué hace |
+| File | What it does |
 | --- | --- |
-| `Sources/Layout.swift` | Los comandos, sus atajos de fábrica, las posiciones de un workspace y la geometría |
-| `Sources/Settings.swift` | Lo que se guarda: atajos, hueco, tamaños y workspaces |
-| `Sources/WindowMover.swift` | Lee y mueve ventanas con la API de Accesibilidad; guarda y aplica workspaces |
-| `Sources/HotKeys.swift` | Atajos globales |
-| `Sources/Picker.swift` | La rejilla del menú y los dibujos de cada posición |
-| `Sources/SettingsWindow.swift` | La ventana de ajustes (SwiftUI, solo se carga al abrirla) |
-| `Sources/AppDelegate.swift` | El menú de la barra y el arranque |
-| `Sources/Icon.swift` | El icono de la barra de menús y el del `.app` |
-| `Sources/Remote.swift` | Las órdenes que llegan desde la terminal |
-| `Sources/SelfTest.swift` | Comprobaciones de geometría |
+| `Sources/Layout.swift` | The commands, their default shortcuts, the positions of a workspace and the geometry |
+| `Sources/Settings.swift` | What is saved: shortcuts, gap, sizes and workspaces |
+| `Sources/WindowMover.swift` | Reads and moves windows through the Accessibility API; saves and applies workspaces |
+| `Sources/HotKeys.swift` | Global shortcuts |
+| `Sources/Picker.swift` | The menu's grid and the diagram of each position |
+| `Sources/SettingsWindow.swift` | The Settings window (SwiftUI, loaded only when it opens) |
+| `Sources/AppDelegate.swift` | The menu bar menu and the launch |
+| `Sources/Icon.swift` | The menu bar icon and the app icon, both drawn in code |
+| `Sources/Remote.swift` | The commands that arrive from a terminal |
+| `Sources/SelfTest.swift` | Checks of the geometry, run by `build.sh` |
+| `Sources/main.swift` | Decides between the app, a terminal command and the build's own tools |
 
-Para añadir un comando basta una línea en `Commands.all` de `Layout.swift`: aparece en el menú, en Ajustes y en la terminal. Las posiciones que puede tomar una app en un workspace están en `Positions.all`.
+A new command is one line in `Commands.all` in `Layout.swift`: it shows up in the menu, in Settings and in the terminal. The positions an app can take in a workspace are in `Positions.all`. The icon's glass is a handful of numbers in `Icon.Glass`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

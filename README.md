@@ -79,7 +79,7 @@ Para revisar la interfaz sin abrirla, `Tiler --render-ui <carpeta>` dibuja la re
 
 ## Icono
 
-Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y con esquinas de squircle. En el icono de la app cada pieza es una lámina de cristal a su altura: la alta casi opaca y las otras dos más claras, con borde brillante y sombra propia. macOS añade encima el brillo del contorno. La barra de menús usa el mismo dibujo en plano. Todo sale de `Sources/Icon.swift`; los valores del cristal están en `Icon.Glass`.
+Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y con esquinas de squircle. En el icono de la app cada pieza es una lámina de cristal a su altura: la alta casi opaca y las otras dos más claras. Cada una deja ver, esmerilado y un poco curvado, lo que tiene debajo; el canto recoge la luz arriba a la izquierda y la suelta abajo a la derecha, y debajo proyecta su sombra y un poco de luz. Todo en grises, sin color. macOS añade encima el brillo del contorno. La barra de menús usa el mismo dibujo en plano. Todo sale de `Sources/Icon.swift`; los valores del cristal están en `Icon.Glass`.
 
 ## Código
 

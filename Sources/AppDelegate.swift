@@ -41,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// Registers every command's shortcut again, after a launch or a change in Settings.
     @discardableResult
     private func registerShortcuts() -> Set<String> {
+        picker.reload()
         hotKeys.removeAll()
         failed = []
         for command in Commands.all {
@@ -102,6 +103,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let grid = NSMenuItem()
         grid.view = picker
         menu.addItem(grid)
+        menu.addItem(.separator())
+
+        let add = NSMenuItem(title: "Add Positions…", action: #selector(showLibrary), keyEquivalent: "")
+        add.target = self
+        menu.addItem(add)
         menu.addItem(.separator())
 
         // The workspaces go above this item, put there each time the menu opens.
@@ -192,6 +198,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings?.model.showWorkspaces()
     }
 
+    /// Settings on the Library, where positions are added to the menu and drawn.
+    @objc private func showLibrary() {
+        showSettings()
+        settings?.model.tab = .library
+    }
+
     @objc private func showSettings() {
         if settings == nil {
             let window = SettingsWindow()
@@ -228,6 +240,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if name == "settings" {
             showSettings()
             Remote.answer("Settings opened")
+        } else if name == "library" {
+            showLibrary()
+            Remote.answer("Library opened")
         } else if name == "workspaces" {
             let all = Settings.shared.workspaces.map { workspace in
                 "\(workspace.name) [\(workspace.shortcut?.label ?? "no shortcut")]: "
@@ -251,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if let command = Commands.find(name) {
             Remote.answer(mover.run(command, askForAccess: false))
         } else {
-            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, workspaces, capture, apply <workspace>, "
+            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, library, workspaces, capture, apply <workspace>, "
                 + Commands.everything.map(\.id).joined(separator: ", "))
         }
     }

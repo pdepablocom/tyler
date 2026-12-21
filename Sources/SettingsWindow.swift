@@ -6,7 +6,7 @@ import SwiftUI
 /// What the Settings window shows and changes. The saved values live in `Settings`.
 final class SettingsModel: ObservableObject {
     enum Tab: Hashable {
-        case positions, workspaces, general
+        case positions, library, workspaces, general
     }
 
     struct Problem {
@@ -373,6 +373,7 @@ struct SettingsView: View {
         VStack(spacing: 0) {
             Picker("Section", selection: $model.tab) {
                 Text("Positions").tag(SettingsModel.Tab.positions)
+                Text("Library").tag(SettingsModel.Tab.library)
                 Text("Workspaces").tag(SettingsModel.Tab.workspaces)
                 Text("General").tag(SettingsModel.Tab.general)
             }
@@ -385,6 +386,7 @@ struct SettingsView: View {
             Group {
                 switch model.tab {
                 case .positions: positions
+                case .library: library
                 case .workspaces: workspaces
                 case .general: general
                 }
@@ -441,12 +443,19 @@ struct SettingsView: View {
                         .accessibilityLabel("Take \(command.title) out of the menu")
                     }
                 }
+                Button("Add Positions…") { model.tab = .library }
             } header: {
                 Text("In the Menu")
             } footer: {
-                footnote("Click a shortcut and press the new keys. Delete clears it and Esc cancels.")
+                footnote("Click a shortcut and press the new keys. Delete clears it and Esc cancels. The Library has more positions, and a screen to draw your own.")
             }
+        }
+    }
 
+    // MARK: - Library
+
+    private var library: some View {
+        Form {
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 10) {
                     Button {
@@ -479,9 +488,9 @@ struct SettingsView: View {
                 }
                 .padding(.vertical, 4)
             } header: {
-                Text("Add a Position")
+                Text("Add to the Menu")
             } footer: {
-                footnote("Click one to put it in the menu and give it a shortcut, or draw your own.")
+                footnote("Click a position to put it in the menu; it then shows under Positions, where you give it a shortcut. Draw Your Own makes one that is not here.")
             }
         }
     }

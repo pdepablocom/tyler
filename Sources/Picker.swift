@@ -2,19 +2,22 @@ import AppKit
 
 /// The small diagram of a layout: a screen outline with the part the window takes filled in.
 enum Glyph {
-    static let size = NSSize(width: 30, height: 22)
+    /// The proportions of the diagrams in macOS's own window menu: a heavy outline and a
+    /// filled part that sits close to it.
+    static let size = NSSize(width: 26, height: 20)
+    private static let line: CGFloat = 2
+    private static let space: CGFloat = 1.25
 
     /// `region` is a fraction of the screen from its top-left, so `rect` belongs to a flipped
     /// view. Without a region (Restore) the screen holds a return arrow.
     static func draw(_ region: CGRect?, in rect: CGRect, color: NSColor, context: CGContext) {
-        let line: CGFloat = 1.5
         context.setStrokeColor(color.cgColor)
         context.setLineWidth(line)
-        context.addPath(Icon.squircle(rect.insetBy(dx: line / 2, dy: line / 2), radius: rect.height * 0.25))
+        context.addPath(Icon.squircle(rect.insetBy(dx: line / 2, dy: line / 2), radius: 4))
         context.strokePath()
 
         guard let region else {
-            let style = NSImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+            let style = NSImage.SymbolConfiguration(pointSize: 8.5, weight: .heavy)
                 .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
             if let arrow = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: nil)?
                 .withSymbolConfiguration(style) {
@@ -27,13 +30,13 @@ enum Glyph {
             }
             return
         }
-        let inner = rect.insetBy(dx: line + 2, dy: line + 2)
+        let inner = rect.insetBy(dx: line + space, dy: line + space)
         let fill = CGRect(
             x: inner.minX + region.minX * inner.width, y: inner.minY + region.minY * inner.height,
             width: region.width * inner.width, height: region.height * inner.height
         )
         context.setFillColor(color.cgColor)
-        context.addPath(Icon.squircle(fill, radius: 2))
+        context.addPath(Icon.squircle(fill, radius: 1.5))
         context.fillPath()
     }
 }

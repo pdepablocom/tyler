@@ -1,3 +1,4 @@
+import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 
@@ -56,6 +57,7 @@ final class Settings {
         store.set(all, forKey: "shortcuts")
     }
 
+    /// Restores shortcuts and sizes. Workspaces are the user's own work and stay.
     func reset() {
         for key in ["gap", "expand", "center", "shortcuts"] {
             store.removeObject(forKey: key)
@@ -70,5 +72,54 @@ final class Settings {
         case .center: return Geometry.centered(center)
         case .restore: return nil
         }
+    }
+
+    // MARK: - Workspaces
+
+    var workspaces: [Workspace] {
+        get {
+            guard let data = store.data(forKey: "workspaces") else { return [] }
+            return (try? JSONDecoder().decode([Workspace].self, from: data)) ?? []
+        }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: "workspaces") }
+    }
+
+    /// Where a placement puts its window: its position as Settings has it now, or the exact
+    /// region it was saved with.
+    func region(for placement: Placement) -> CGRect {
+        if let position = Positions.all.first(where: { $0.id == placement.position }),
+           let region = region(for: position.action) {
+            return region
+        }
+        return placement.region
+    }
+
+    /// The position a saved region is, give or take two percent of the screen.
+    func position(matching region: CGRect) -> Position? {
+        Positions.all.first { position in
+            guard let other = self.region(for: position.action) else { return false }
+            return abs(other.minX - region.minX) < 0.02 && abs(other.maxX - region.maxX) < 0.02
+                && abs(other.minY - region.minY) < 0.02 && abs(other.maxY - region.maxY) < 0.02
+        }
+    }
+
+    /// Saves a new workspace named after its apps, with the first free ⌃⌥ number as shortcut.
+    @discardableResult
+    func addWorkspace(_ placements: [Placement]) -> Workspace {
+        var all = workspaces
+        var name = placements.prefix(2).map(\.name).joined(separator: " + ")
+        if placements.count > 2 {
+            name += " + \(placements.count - 2) more"
+        }
+        let taken = Commands.all.compactMap { shortcut(for: $0) } + all.compactMap(\.shortcut)
+        let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
+                      kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
+        let free = digits.enumerated().lazy.map { index, code in
+            Shortcut(keyCode: UInt32(code), modifiers: UInt32(controlKey | optionKey), key: String(index + 1))
+        }.first { candidate in !taken.contains { $0.matches(candidate) } }
+        let workspace = Workspace(name: name, placements: placements, shortcut: free)
+        all.append(workspace)
+        workspaces = all
+        return workspace
     }
 }

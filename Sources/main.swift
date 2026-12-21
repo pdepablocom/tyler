@@ -37,8 +37,10 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
         ("menu-light.png", picker.snapshot(hovering: nil, dark: false)),
         ("menu-light-hover.png", picker.snapshot(hovering: 2, dark: false)),
         ("menu-dark-hover.png", picker.snapshot(hovering: 6, dark: true)),
-        ("settings-light.png", SettingsWindow.snapshot(dark: false)),
-        ("settings-dark.png", SettingsWindow.snapshot(dark: true)),
+        ("settings-shortcuts.png", SettingsWindow.snapshot(.shortcuts)),
+        ("settings-workspaces.png", SettingsWindow.snapshot(.workspaces)),
+        ("settings-general.png", SettingsWindow.snapshot(.general)),
+        ("settings-workspaces-dark.png", SettingsWindow.snapshot(.workspaces, dark: true)),
     ]
     for (name, data) in images {
         guard let data, (try? data.write(to: url.appendingPathComponent(name))) != nil else {
@@ -51,7 +53,7 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
 
 // `Tiler first-third`, `Tiler status`: handed to the app that is already running.
 if let command = arguments.first, !command.hasPrefix("-") {
-    exit(Remote.send(command) ? 0 : 1)
+    exit(Remote.send(arguments.joined(separator: " ")) ? 0 : 1)
 }
 
 let app = NSApplication.shared

@@ -55,6 +55,27 @@ enum SelfTest {
                   "a \(Int(gap)) pt gap is even")
         }
 
+        // A saved window comes back as the region it was placed with, and is recognised.
+        for gap in [0.0, 8.0] {
+            for position in Positions.all {
+                guard case .region(let region) = position.action else { continue }
+                let placed = Geometry.frame(region, in: area, gap: gap)
+                let read = Geometry.region(of: placed, in: area, gap: gap)
+                check(Geometry.frame(read, in: area, gap: gap) == placed, "\(position.id) round trip, gap \(Int(gap))")
+                // Whatever Settings says Expand and Center are, the match is a position that
+                // puts the window in the same place (Expand at 100 % is the same as Fill).
+                let match = Settings.shared.position(matching: read).flatMap { Settings.shared.region(for: $0.action) }
+                check(match.map { Geometry.frame($0, in: area, gap: gap) } == placed, "\(position.id) recognised, gap \(Int(gap))")
+            }
+        }
+        check(Set(Positions.all.map(\.id)).count == Positions.all.count, "position ids are unique")
+
+        // A window under two others that cover its left 30 % and right 30 % shows 40 %.
+        let window = CGRect(x: 0, y: 0, width: 1000, height: 500)
+        let covers = [CGRect(x: -50, y: -50, width: 350, height: 600), CGRect(x: 700, y: -50, width: 400, height: 600)]
+        check(abs(Geometry.visibleShare(of: window, under: covers) - 0.4) < 0.01, "visible share")
+        check(Geometry.visibleShare(of: window, under: []) == 1, "visible share with nothing in front")
+
         // AppKit to Accessibility coordinates: a 1920 x 1080 display above a 900 pt primary.
         let above = CGRect(x: 0, y: 900, width: 1920, height: 1080)
         check(Geometry.flip(above, primaryHeight: 900) == CGRect(x: 0, y: -1080, width: 1920, height: 1080), "flip a display above")

@@ -53,6 +53,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 failed.insert(command.id)
             }
         }
+        for workspace in Settings.shared.workspaces {
+            guard let shortcut = workspace.shortcut else { continue }
+            let id = workspace.id
+            // Looked up again when pressed, so it applies the workspace as it is by then.
+            let registered = hotKeys.add(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers) { [weak self] in
+                if let workspace = Settings.shared.workspaces.first(where: { $0.id == id }) {
+                    self?.mover.apply(workspace)
+                }
+            }
+            if !registered {
+                failed.insert(id.uuidString)
+            }
+        }
         return failed
     }
 
@@ -73,6 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: - Menus
 
     private static let accessTag = 1
+    private static let workspaceTag = 2
 
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
@@ -89,6 +103,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let grid = NSMenuItem()
         grid.view = picker
         menu.addItem(grid)
+        menu.addItem(.separator())
+
+        // The workspaces go above this item, put there each time the menu opens.
+        let save = NSMenuItem(title: "Save Windows as Workspace…", action: #selector(saveWorkspace), keyEquivalent: "")
+        save.target = self
+        menu.addItem(save)
         menu.addItem(.separator())
 
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
@@ -121,6 +141,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         picker.idleTitle = NSWorkspace.shared.frontmostApplication?.localizedName ?? "No window in front"
         picker.needsDisplay = true
+
+        for item in menu.items where item.tag == Self.workspaceTag {
+            menu.removeItem(item)
+        }
+        guard let save = menu.items.firstIndex(where: { $0.action == #selector(saveWorkspace) }) else { return }
+        for (offset, workspace) in Settings.shared.workspaces.enumerated() {
+            let item = NSMenuItem(title: workspace.name, action: #selector(applyWorkspace(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = Self.workspaceTag
+            item.representedObject = workspace.id
+            if let shortcut = workspace.shortcut, !failed.contains(workspace.id.uuidString) {
+                item.keyEquivalent = shortcut.key.lowercased()
+                item.keyEquivalentModifierMask = shortcut.modifierFlags
+            }
+            menu.insertItem(item, at: save + offset)
+        }
     }
 
     // MARK: - Actions
@@ -131,12 +167,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DispatchQueue.main.async { [mover] in mover.run(command.action) }
     }
 
+    @objc private func applyWorkspace(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID,
+              let workspace = Settings.shared.workspaces.first(where: { $0.id == id })
+        else { return }
+        DispatchQueue.main.async { [mover] in mover.apply(workspace) }
+    }
+
+    /// Saves the windows on screen as a new workspace and opens Settings on it, to name it.
+    @objc private func saveWorkspace() {
+        let placements = mover.capture()
+        guard !placements.isEmpty else {
+            let alert = NSAlert()
+            alert.messageText = "There are no windows to save"
+            alert.informativeText = "Open and arrange the apps you want in the workspace, then try again."
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+            return
+        }
+        Settings.shared.addWorkspace(placements)
+        registerShortcuts()
+        showSettings()
+        settings?.model.showWorkspaces()
+    }
+
     @objc private func showSettings() {
         if settings == nil {
             let window = SettingsWindow()
             window.model.pauseShortcuts = { [weak self] in self?.hotKeys.removeAll() }
             window.model.applyShortcuts = { [weak self] in self?.registerShortcuts() ?? [] }
             window.model.grantAccess = { [weak self] in self?.grantAccess() }
+            window.model.capture = { [weak self] in self?.mover.capture() ?? [] }
+            window.model.applyWorkspace = { [weak self] workspace in self?.mover.apply(workspace) }
             settings = window
         }
         settings?.show(unavailable: failed)
@@ -165,10 +227,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if name == "settings" {
             showSettings()
             Remote.answer("Settings opened")
+        } else if name == "workspaces" {
+            let all = Settings.shared.workspaces.map { workspace in
+                "\(workspace.name) [\(workspace.shortcut?.label ?? "no shortcut")]: "
+                    + workspace.placements.map { "\($0.name) \($0.position ?? "as saved")" }.joined(separator: ", ")
+            }
+            Remote.answer(all.isEmpty ? "no workspaces" : all.joined(separator: " | "))
+        } else if name == "capture" {
+            let placements = mover.capture()
+            Remote.answer(placements.isEmpty ? "no windows to save" : placements.map { placement in
+                let region = placement.region
+                return "\(placement.name) \(placement.position ?? "as saved") "
+                    + String(format: "%.3f,%.3f %.3fx%.3f", region.minX, region.minY, region.width, region.height)
+            }.joined(separator: " | "))
+        } else if name.hasPrefix("apply ") {
+            let wanted = name.dropFirst("apply ".count)
+            if let workspace = Settings.shared.workspaces.first(where: { $0.name.caseInsensitiveCompare(wanted) == .orderedSame }) {
+                Remote.answer(mover.apply(workspace, askForAccess: false))
+            } else {
+                Remote.answer("no workspace named \(wanted)")
+            }
         } else if let command = Commands.all.first(where: { $0.id == name }) {
             Remote.answer(mover.run(command.action, askForAccess: false))
         } else {
-            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, "
+            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, workspaces, capture, apply <workspace>, "
                 + Commands.all.map(\.id).joined(separator: ", "))
         }
     }

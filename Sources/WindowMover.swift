@@ -10,6 +10,8 @@ final class WindowMover {
 
     /// Where each window was before its first tile, for Restore.
     private var memory: [Memory] = []
+    /// Places the apps of a workspace that were still opening when it was applied.
+    private var pending: Timer?
 
     static var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -100,7 +102,170 @@ final class WindowMover {
             && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
     }
 
+    // MARK: - Workspaces
+
+    /// The windows in use on the screen in front, as placements: one per app, front to back.
+    /// Windows buried under others are left out. It reads the window list, so it needs no
+    /// Accessibility access.
+    func capture() -> [Placement] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] else { return [] }
+        let own = ProcessInfo.processInfo.processIdentifier
+        var above: [CGRect] = []
+        var taken: Set<pid_t> = []
+        var area: CGRect?
+        var placements: [Placement] = []
+        for info in list {
+            guard info[kCGWindowLayer as String] as? Int == 0,
+                  let pid = info[kCGWindowOwnerPID as String] as? pid_t, pid != own,
+                  let dictionary = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dictionary as CFDictionary),
+                  bounds.width >= 200, bounds.height >= 150,
+                  let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular,
+                  let bundleID = app.bundleIdentifier
+            else { continue }
+            let visible = Geometry.visibleShare(of: bounds, under: above)
+            above.append(bounds)
+            guard !taken.contains(pid), visible >= 0.25 else { continue }
+            // The screen of the first window decides which screen is being saved.
+            if area == nil {
+                area = visibleArea(for: bounds)
+            }
+            guard let area, Geometry.overlap(bounds, area) >= bounds.width * bounds.height / 2 else { continue }
+            taken.insert(pid)
+            let region = Geometry.region(of: bounds, in: area, gap: Settings.shared.gap)
+            placements.append(Placement(
+                bundleID: bundleID, name: app.localizedName ?? bundleID,
+                position: Settings.shared.position(matching: region)?.id, region: region
+            ))
+        }
+        return placements
+    }
+
+    /// Puts every app of the workspace in its place on the screen in use. Apps that are closed
+    /// are opened and placed once they have a window. The text says what happened to each.
+    @discardableResult
+    func apply(_ workspace: Workspace, askForAccess: Bool = true) -> String {
+        guard Self.isTrusted else {
+            if askForAccess {
+                Self.askForAccess()
+            }
+            return "no Accessibility access"
+        }
+        guard let area = currentArea() else {
+            NSSound.beep()
+            return "no display"
+        }
+        pending?.invalidate()
+        var waiting: [Placement] = []
+        var report: [String] = []
+        // Back to front, so the first app of the list ends up in front.
+        for placement in workspace.placements.reversed() {
+            if let text = place(placement, in: area) {
+                report.insert(text, at: 0)
+            } else if open(placement) {
+                waiting.append(placement)
+                report.insert("\(placement.name): opening", at: 0)
+            } else {
+                report.insert("\(placement.name): not installed", at: 0)
+            }
+        }
+        if !waiting.isEmpty {
+            wait(for: waiting, in: area)
+        }
+        return "\(workspace.name): " + report.joined(separator: "; ")
+    }
+
+    /// Nil when the app is not running or has no window yet.
+    private func place(_ placement: Placement, in area: CGRect) -> String? {
+        guard let app = NSRunningApplication.runningApplications(withBundleIdentifier: placement.bundleID)
+            .first(where: { !$0.isTerminated }) else { return nil }
+        if app.isHidden {
+            app.unhide()
+        }
+        let element = AXUIElementCreateApplication(app.processIdentifier)
+        // An app that is still starting can take seconds to answer; do not wait for it here.
+        AXUIElementSetMessagingTimeout(element, 0.5)
+        guard let window = standardWindow(of: element) else { return nil }
+        if bool(window, kAXMinimizedAttribute) {
+            AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanFalse)
+        }
+        guard !bool(window, "AXFullScreen") else {
+            return "\(placement.name): full screen, left alone"
+        }
+        guard let current = frame(of: window) else { return nil }
+        let target = Geometry.frame(Settings.shared.region(for: placement), in: area, gap: Settings.shared.gap)
+        remember(window, at: current)
+        setFrame(target, of: window)
+        let placed = frame(of: window) ?? target
+        if let i = memoryIndex(of: window) {
+            memory[i].placed = placed
+        }
+        AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(element, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+        return "\(placement.name) -> \(describe(placed))"
+    }
+
+    /// Opens the app, or asks one that is running without windows for a new one.
+    private func open(_ placement: Placement) -> Bool {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: placement.bundleID) else {
+            return false
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        return true
+    }
+
+    /// Tries twice a second, for up to fifteen seconds, to place the apps that were opening.
+    /// Each one is placed a second time on the next try, because many apps move their first
+    /// window back to where they last had it right after showing it.
+    private func wait(for placements: [Placement], in area: CGRect) {
+        var waiting = placements
+        var settling: [Placement] = []
+        var tries = 0
+        pending = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] timer in
+            guard let self else {
+                timer.invalidate()
+                return
+            }
+            tries += 1
+            for placement in settling {
+                _ = self.place(placement, in: area)
+            }
+            settling = waiting.filter { self.place($0, in: area) != nil }
+            waiting.removeAll { placed in settling.contains { $0.id == placed.id } }
+            if (waiting.isEmpty && settling.isEmpty) || tries >= 30 {
+                timer.invalidate()
+            }
+        }
+    }
+
+    /// The app's main window if it is an ordinary one, or else its first ordinary window.
+    private func standardWindow(of app: AXUIElement) -> AXUIElement? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let windows = value as? [AXUIElement]
+        else { return nil }
+        let standard = windows.filter { window in
+            var subrole: CFTypeRef?
+            AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subrole)
+            return subrole as? String == kAXStandardWindowSubrole as String
+        }
+        if let main = element(app, kAXMainWindowAttribute), standard.contains(where: { CFEqual($0, main) }) {
+            return main
+        }
+        return standard.first { !bool($0, kAXMinimizedAttribute) } ?? standard.first
+    }
+
     // MARK: - Displays
+
+    /// The usable area of the screen the window in front is on, or of the main screen.
+    private func currentArea() -> CGRect? {
+        if let window = focusedWindow(), let frame = frame(of: window) {
+            return visibleArea(for: frame)
+        }
+        guard let height = NSScreen.screens.first?.frame.height, let main = NSScreen.main else { return nil }
+        return Geometry.flip(main.visibleFrame, primaryHeight: height)
+    }
 
     /// The display that holds most of the window, without its menu bar and Dock, in
     /// Accessibility coordinates (origin at the top-left of the primary display).

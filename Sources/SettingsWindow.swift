@@ -5,25 +5,41 @@ import SwiftUI
 
 /// What the Settings window shows and changes. The saved values live in `Settings`.
 final class SettingsModel: ObservableObject {
+    enum Tab: Hashable {
+        case shortcuts, workspaces, general
+    }
+
+    struct Problem {
+        let title: String
+        let message: String
+    }
+
+    @Published var tab = Tab.shortcuts
     @Published var gap: Double { didSet { Settings.shared.gap = gap } }
     @Published var expand: Double { didSet { Settings.shared.expand = expand } }
     @Published var center: Double { didSet { Settings.shared.center = center } }
     @Published private(set) var shortcuts: [String: Shortcut] = [:]
-    /// The command whose shortcut is being typed.
+    @Published private(set) var workspaces: [Workspace] = []
+    /// The command or workspace whose shortcut is being typed.
     @Published private(set) var recording: String?
-    /// Commands whose shortcut the system refused, usually because another app has it.
+    /// Commands and workspaces whose shortcut the system refused, usually because another
+    /// app has it.
     @Published private(set) var unavailable: Set<String> = []
     @Published private(set) var launchAtLogin = false
     @Published private(set) var trusted = true
-    @Published var loginError: String?
+    @Published var problem: Problem?
 
     /// Set by the app: release the global shortcuts while one is typed, register them again
-    /// afterwards (returning the ones refused), and open the Accessibility settings.
+    /// afterwards (returning the ones refused), open the Accessibility settings, read the
+    /// windows on screen, and apply a workspace.
     var pauseShortcuts: () -> Void = {}
     var applyShortcuts: () -> Set<String> = { [] }
     var grantAccess: () -> Void = {}
+    var capture: () -> [Placement] = { [] }
+    var applyWorkspace: (Workspace) -> Void = { _ in }
 
     private var monitor: Any?
+    private var icons: [String: NSImage] = [:]
 
     init() {
         gap = Settings.shared.gap
@@ -37,12 +53,14 @@ final class SettingsModel: ObservableObject {
         for command in Commands.all {
             shortcuts[command.id] = Settings.shared.shortcut(for: command)
         }
+        workspaces = Settings.shared.workspaces
     }
 
     func refresh(unavailable: Set<String>) {
         self.unavailable = unavailable
         launchAtLogin = SMAppService.mainApp.status == .enabled
         trusted = WindowMover.isTrusted
+        load()
     }
 
     func refreshAccess() {
@@ -100,16 +118,115 @@ final class SettingsModel: ObservableObject {
         stopRecording()
     }
 
-    /// A shortcut belongs to one command: giving it to another takes it from the first.
+    /// A shortcut belongs to one command or workspace: giving it to another takes it from
+    /// the first.
     private func assign(_ shortcut: Shortcut?, to id: String) {
+        var all = Settings.shared.workspaces
         if let shortcut {
-            for (other, taken) in shortcuts where other != id
-                && taken.keyCode == shortcut.keyCode && taken.modifiers == shortcut.modifiers {
+            for (other, taken) in shortcuts where other != id && taken.matches(shortcut) {
                 Settings.shared.setShortcut(nil, for: other)
             }
+            for index in all.indices where all[index].id.uuidString != id
+                && all[index].shortcut?.matches(shortcut) == true {
+                all[index].shortcut = nil
+            }
         }
-        Settings.shared.setShortcut(shortcut, for: id)
+        if let index = all.firstIndex(where: { $0.id.uuidString == id }) {
+            all[index].shortcut = shortcut
+        } else {
+            Settings.shared.setShortcut(shortcut, for: id)
+        }
+        Settings.shared.workspaces = all
         load()
+    }
+
+    // MARK: - Workspaces
+
+    func showWorkspaces() {
+        load()
+        tab = .workspaces
+    }
+
+    /// Saves the windows on screen as a new workspace.
+    func newWorkspace() {
+        stopRecording()
+        let placements = capture()
+        guard !placements.isEmpty else {
+            problem = Problem(
+                title: "There are no windows to save",
+                message: "Open and arrange the apps you want in the workspace, then try again."
+            )
+            return
+        }
+        Settings.shared.addWorkspace(placements)
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    private func change(_ id: UUID, _ edit: (inout Workspace) -> Void) {
+        guard let index = workspaces.firstIndex(where: { $0.id == id }) else { return }
+        edit(&workspaces[index])
+        Settings.shared.workspaces = workspaces
+    }
+
+    func rename(_ id: UUID, to name: String) {
+        change(id) { $0.name = name }
+    }
+
+    func remove(_ id: UUID) {
+        stopRecording()
+        workspaces.removeAll { $0.id == id }
+        Settings.shared.workspaces = workspaces
+        unavailable = applyShortcuts()
+    }
+
+    func remove(_ placement: UUID, from id: UUID) {
+        change(id) { workspace in workspace.placements.removeAll { $0.id == placement } }
+    }
+
+    func setPosition(_ position: String?, of placement: UUID, in id: UUID) {
+        change(id) { workspace in
+            if let index = workspace.placements.firstIndex(where: { $0.id == placement }) {
+                workspace.placements[index].position = position
+            }
+        }
+    }
+
+    func add(_ app: NSRunningApplication, to id: UUID) {
+        guard let bundleID = app.bundleIdentifier else { return }
+        change(id) { workspace in
+            workspace.placements.append(Placement(
+                bundleID: bundleID, name: app.localizedName ?? bundleID,
+                position: "center", region: Geometry.centered(Settings.shared.center)
+            ))
+        }
+    }
+
+    /// The apps that are open and not yet in the workspace.
+    func appsToAdd(to workspace: Workspace) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications
+            .filter { app in
+                app.activationPolicy == .regular && app.bundleIdentifier != nil
+                    && app.bundleIdentifier != Bundle.main.bundleIdentifier
+                    && !workspace.placements.contains { $0.bundleID == app.bundleIdentifier }
+            }
+            .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+    }
+
+    func icon(for bundleID: String) -> NSImage {
+        if let icon = icons[bundleID] {
+            return icon
+        }
+        let icon = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+            .map { NSWorkspace.shared.icon(forFile: $0.path) }
+            ?? NSImage(systemSymbolName: "app.dashed", accessibilityDescription: nil) ?? NSImage()
+        icons[bundleID] = icon
+        return icon
+    }
+
+    /// Shows workspaces without saving them, for the snapshot of the window.
+    func preview(_ workspaces: [Workspace]) {
+        self.workspaces = workspaces
     }
 
     // MARK: - Everything else
@@ -122,7 +239,7 @@ final class SettingsModel: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            loginError = error.localizedDescription
+            problem = Problem(title: "Tiler could not change Launch at Login", message: error.localizedDescription)
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -147,21 +264,24 @@ private struct Diagram: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let height = proxy.size.height
-            let line: CGFloat = width > 36 ? 2 : 1.5
-            let inset = line + max(2, width / 15)
+            // The menu's proportions: a 2 pt outline on a diagram 26 pt wide.
+            let line = width / 13
+            let inset = line + width / 21
             ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: height * 0.25, style: .continuous)
+                RoundedRectangle(cornerRadius: height * 0.2, style: .continuous)
                     .strokeBorder(lineWidth: line)
+                // Several windows are drawn a hair apart, so neighbours do not merge into one.
+                let apart: CGFloat = regions.count > 1 ? width / 50 : 0
                 ForEach(Array(regions.enumerated()), id: \.offset) { _, region in
-                    RoundedRectangle(cornerRadius: height * 0.09, style: .continuous)
-                        .frame(width: max(0, region.width * (width - 2 * inset)),
-                               height: max(0, region.height * (height - 2 * inset)))
-                        .offset(x: inset + region.minX * (width - 2 * inset),
-                                y: inset + region.minY * (height - 2 * inset))
+                    RoundedRectangle(cornerRadius: height * 0.075, style: .continuous)
+                        .frame(width: max(0, region.width * (width - 2 * inset) - 2 * apart),
+                               height: max(0, region.height * (height - 2 * inset) - 2 * apart))
+                        .offset(x: inset + region.minX * (width - 2 * inset) + apart,
+                                y: inset + region.minY * (height - 2 * inset) + apart)
                 }
                 if let symbol {
                     Image(systemName: symbol)
-                        .font(.system(size: height * 0.42, weight: .bold))
+                        .font(.system(size: height * 0.43, weight: .heavy))
                         .frame(width: width, height: height)
                 }
             }
@@ -174,22 +294,164 @@ struct SettingsView: View {
     @ObservedObject var model: SettingsModel
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("Section", selection: $model.tab) {
+                Text("Shortcuts").tag(SettingsModel.Tab.shortcuts)
+                Text("Workspaces").tag(SettingsModel.Tab.workspaces)
+                Text("General").tag(SettingsModel.Tab.general)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 2)
+
+            Group {
+                switch model.tab {
+                case .shortcuts: shortcuts
+                case .workspaces: workspaces
+                case .general: general
+                }
+            }
+            .formStyle(.grouped)
+        }
+        .frame(width: 460, height: 524)
+        .alert(model.problem?.title ?? "", isPresented: Binding(
+            get: { model.problem != nil },
+            set: { if !$0 { model.problem = nil } }
+        )) {
+            Button("OK") { model.problem = nil }
+        } message: {
+            Text(model.problem?.message ?? "")
+        }
+    }
+
+    // MARK: - Shortcuts
+
+    private var shortcuts: some View {
         Form {
             Section {
                 // The menu's order, with Restore moved to the end of the list.
                 ForEach(Commands.all.filter { $0.action != .restore } + Commands.all.filter { $0.action == .restore },
                         id: \.id) { command in
-                    shortcutRow(command)
+                    HStack(spacing: 12) {
+                        Diagram(
+                            regions: Settings.shared.region(for: command.action).map { [$0] } ?? [],
+                            symbol: command.action == .restore ? "arrow.uturn.backward" : nil
+                        )
+                        .frame(width: 26, height: 20)
+                        Text(command.title)
+                        Spacer()
+                        recorder(command.id, shortcut: model.shortcuts[command.id], name: command.title)
+                    }
                 }
-            } header: {
-                Text("Shortcuts")
             } footer: {
-                Text("Click a shortcut and press the new keys. Delete clears it and Esc cancels.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                footnote("Click a shortcut and press the new keys. Delete clears it and Esc cancels.")
             }
+        }
+    }
 
+    /// The button that shows a shortcut and records a new one.
+    @ViewBuilder
+    private func recorder(_ id: String, shortcut: Shortcut?, name: String) -> some View {
+        let recording = model.recording == id
+        if model.unavailable.contains(id), !recording {
+            Text("Taken by another app")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        }
+        Button {
+            model.toggleRecording(id)
+        } label: {
+            Text(recording ? "Type shortcut" : shortcut?.label ?? "None")
+                .foregroundStyle(recording ? Color.accentColor : shortcut == nil ? Color.secondary : Color.primary)
+                .frame(minWidth: 84)
+        }
+        .accessibilityLabel("\(name) shortcut")
+    }
+
+    private func footnote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // MARK: - Workspaces
+
+    private var workspaces: some View {
+        Form {
+            ForEach(model.workspaces) { workspace in
+                Section {
+                    HStack(spacing: 12) {
+                        Diagram(regions: workspace.placements.map { Settings.shared.region(for: $0) })
+                            .frame(width: 39, height: 30)
+                        TextField("Name", text: Binding(
+                            get: { workspace.name },
+                            set: { model.rename(workspace.id, to: $0) }
+                        ))
+                        .textFieldStyle(.plain)
+                        .fontWeight(.semibold)
+                        .labelsHidden()
+                        recorder(workspace.id.uuidString, shortcut: workspace.shortcut, name: workspace.name)
+                    }
+                    ForEach(workspace.placements) { placement in
+                        HStack(spacing: 10) {
+                            Image(nsImage: model.icon(for: placement.bundleID))
+                                .resizable()
+                                .frame(width: 22, height: 22)
+                                .accessibilityHidden(true)
+                            Text(placement.name)
+                                .lineLimit(1)
+                            Spacer()
+                            Picker("Position of \(placement.name)", selection: Binding(
+                                get: { placement.position },
+                                set: { model.setPosition($0, of: placement.id, in: workspace.id) }
+                            )) {
+                                ForEach(Positions.all, id: \.id) { position in
+                                    Text(position.title).tag(String?.some(position.id))
+                                }
+                                Divider()
+                                Text("As Saved").tag(String?.none)
+                            }
+                            .labelsHidden()
+                            .frame(width: 160)
+                            Button {
+                                model.remove(placement.id, from: workspace.id)
+                            } label: {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help("Remove \(placement.name) from this workspace")
+                            .accessibilityLabel("Remove \(placement.name)")
+                        }
+                    }
+                    HStack {
+                        Menu("Add App") {
+                            ForEach(model.appsToAdd(to: workspace), id: \.processIdentifier) { app in
+                                Button(app.localizedName ?? "") { model.add(app, to: workspace.id) }
+                            }
+                        }
+                        .fixedSize()
+                        Spacer()
+                        Button("Delete", role: .destructive) { model.remove(workspace.id) }
+                        Button("Apply") { model.applyWorkspace(workspace) }
+                    }
+                }
+            }
+            Section {
+                Button("Save Current Windows as a Workspace") { model.newWorkspace() }
+            } footer: {
+                footnote("Arrange your windows the way you like them and save them here. The workspace's shortcut puts every app back in its place on the screen you are using, and opens the ones that are closed.")
+            }
+        }
+    }
+
+    // MARK: - General
+
+    private var general: some View {
+        Form {
             Section("Sizes") {
                 sizeRow(
                     "Gap", value: gapBinding, range: Settings.gapRange,
@@ -220,47 +482,9 @@ struct SettingsView: View {
                 }
             }
 
-            HStack {
-                Button("Restore Defaults") { model.restoreDefaults() }
-                Spacer()
+            Section {
+                Button("Restore Default Shortcuts and Sizes") { model.restoreDefaults() }
             }
-        }
-        .formStyle(.grouped)
-        .frame(width: 440, height: 764)
-        .alert("Tiler could not change Launch at Login", isPresented: Binding(
-            get: { model.loginError != nil },
-            set: { if !$0 { model.loginError = nil } }
-        )) {
-            Button("OK") { model.loginError = nil }
-        } message: {
-            Text(model.loginError ?? "")
-        }
-    }
-
-    private func shortcutRow(_ command: Command) -> some View {
-        let recording = model.recording == command.id
-        let shortcut = model.shortcuts[command.id]
-        return HStack(spacing: 12) {
-            Diagram(
-                regions: Settings.shared.region(for: command.action).map { [$0] } ?? [],
-                symbol: command.action == .restore ? "arrow.uturn.backward" : nil
-            )
-            .frame(width: 30, height: 22)
-            Text(command.title)
-            Spacer()
-            if model.unavailable.contains(command.id), !recording {
-                Text("Taken by another app")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Button {
-                model.toggleRecording(command.id)
-            } label: {
-                Text(recording ? "Type shortcut" : shortcut?.label ?? "None")
-                    .foregroundStyle(recording ? Color.accentColor : shortcut == nil ? Color.secondary : Color.primary)
-                    .frame(minWidth: 84)
-            }
-            .accessibilityLabel("\(command.title) shortcut")
         }
     }
 
@@ -269,7 +493,7 @@ struct SettingsView: View {
     ) -> some View {
         HStack(spacing: 12) {
             Diagram(regions: regions)
-                .frame(width: 44, height: 32)
+                .frame(width: 39, height: 30)
             Text(title)
                 .frame(width: 54, alignment: .leading)
             Slider(value: value, in: range)
@@ -337,11 +561,19 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in self?.window = nil }
     }
 
-    /// The window's contents as a PNG, drawn without showing it, for `Tiler --render-ui`.
-    static func snapshot(dark: Bool) -> Data? {
-        let host = NSHostingView(rootView: SettingsView(model: SettingsModel()))
+    /// One tab of the window as a PNG, drawn without showing it, for `Tiler --render-ui`.
+    static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false) -> Data? {
+        let model = SettingsModel()
+        model.tab = tab
+        if model.workspaces.isEmpty {
+            model.preview([Workspace(name: "WhatsApp + Slack", placements: [
+                Placement(bundleID: "net.whatsapp.WhatsApp", name: "WhatsApp", position: "first-third", region: .zero),
+                Placement(bundleID: "com.tinyspeck.slackmacgap", name: "Slack", position: "last-two-thirds", region: .zero),
+            ], shortcut: Shortcut(keyCode: 18, modifiers: UInt32(controlKey | optionKey), key: "1"))])
+        }
+        let host = NSHostingView(rootView: SettingsView(model: model))
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 764),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 524),
             styleMask: [.titled], backing: .buffered, defer: false
         )
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import CoreGraphics
 import Foundation
 
-/// What Settings can change, kept in the app's preferences (`defaults read com.pdepablo.tiler`).
+/// What Settings can change, kept in the app's preferences (`defaults read com.pdepablo.tyler`).
 final class Settings {
     static let shared = Settings()
 

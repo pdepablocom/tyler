@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>com.pdepablo.tiler</string>
+	<string>com.pdepablo.tyler</string>
 	<key>CFBundleName</key>
 	<string>Tyler</string>
 	<key>CFBundleDisplayName</key>

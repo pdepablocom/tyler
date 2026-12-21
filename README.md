@@ -39,7 +39,7 @@ Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marc
 - **Workspaces:** los grupos guardados.
 - **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), Launch at login y el botón que devuelve atajos y tamaños a los de fábrica (los workspaces no se tocan).
 
-Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tiler`). El identificador conserva el nombre con el que nació la app, Tiler: cambiarlo haría perder el permiso de Accesibilidad y los ajustes guardados.
+Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tyler`).
 
 ## Compilar y abrir
 

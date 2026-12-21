@@ -3,8 +3,8 @@ import Foundation
 /// `Tyler left-half` in a terminal asks the running app to run that command, and prints what
 /// it answers. `Tyler status` asks whether it has Accessibility access.
 enum Remote {
-    static let request = Notification.Name("com.pdepablo.tiler.request")
-    static let reply = Notification.Name("com.pdepablo.tiler.reply")
+    static let request = Notification.Name("com.pdepablo.tyler.request")
+    static let reply = Notification.Name("com.pdepablo.tyler.reply")
 
     /// Sends `command` to the running app and waits for its answer. False when nobody answers.
     static func send(_ command: String) -> Bool {

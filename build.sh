@@ -27,7 +27,7 @@ LOCAL_ID="P de Pablo Local Signing"
 if [ -z "${SIGN_ID:-}" ] && security find-identity -p codesigning | grep -q "$LOCAL_ID"; then
   SIGN_ID="$LOCAL_ID"
 fi
-codesign --force --sign "${SIGN_ID:--}" --identifier com.pdepablo.tiler "$APP"
+codesign --force --sign "${SIGN_ID:--}" --identifier com.pdepablo.tyler "$APP"
 
 "$BIN" --selftest
 echo "Built $APP"

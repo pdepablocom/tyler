@@ -44,7 +44,7 @@ final class HotKeys {
         let status = RegisterEventHotKey(
             keyCode,
             modifiers,
-            EventHotKeyID(signature: 0x54494C52, id: id), // "TILR"
+            EventHotKeyID(signature: 0x54594C52, id: id), // "TYLR"
             GetEventDispatcherTarget(),
             0,
             &ref

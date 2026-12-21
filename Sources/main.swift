@@ -39,7 +39,7 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
         ("menu-dark-hover.png", picker.snapshot(hovering: 6, dark: true)),
         ("menu-wide.png", picker.snapshot(hovering: 4, dark: false, width: 230)),
         ("settings-positions.png", SettingsWindow.snapshot(.positions)),
-        ("settings-library.png", SettingsWindow.snapshot(.library)),
+        ("settings-positions-all.png", SettingsWindow.snapshot(.positions, height: 900)),
         ("settings-editor.png", SettingsWindow.editorSnapshot()),
         ("settings-workspaces.png", SettingsWindow.snapshot(.workspaces)),
         ("settings-general.png", SettingsWindow.snapshot(.general)),

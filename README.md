@@ -29,9 +29,9 @@ Press a shortcut again and the window takes the next size: a third becomes a hal
 
 ### More positions
 
-Those eight are only what the menu starts with. Settings → Positions has a library with two thirds, fourths, three fourths, top and bottom halves, corners, sixths and Fill; click one and it joins the menu, ready for a shortcut. And if the one you want is not there, you draw it: drag across a small screen and that is where the window will go.
+Those eight are only what the menu starts with. Settings → Positions shows the menu on top and, below it, everything else you can add: two thirds, fourths, three fourths, top and bottom halves, corners, sixths and Fill. Click one, or drag it up, and it joins the menu; select it there to give it a shortcut, move it or remove it. And if the one you want is not there, you draw it: drag across a small screen and that is where the window will go.
 
-<img src="docs/library.png" width="460" alt="The library in Settings: a grid of diagrams, from Draw Your Own to sixths and Fill">
+<img src="docs/positions.png" width="460" alt="Settings, Positions tab: the menu's positions on top with their shortcuts, and the ones that can be added below">
 
 <img src="docs/editor.png" width="424" alt="The sheet to draw a position: a screen in a grid with nine of twelve columns filled">
 
@@ -61,7 +61,7 @@ SIGN_ID="the name of your certificate" ./build.sh
 
 ## The menu
 
-The menu bar icon opens a grid with one diagram per command. Pointing at one shows its name and shortcut on the top line; a click places the window in front. While nothing is pointed at, that line names the app whose window will move. Below the grid are your saved workspaces and "Save Workspace…".
+The menu bar icon opens a grid with one diagram per command. Pointing at one shows its name and shortcut on the top line; a click places the window in front. While nothing is pointed at, that line names the app whose window will move. Below the grid, "Edit Positions…" opens Settings where the menu is changed, followed by your saved workspaces and "Save Workspace…".
 
 ## Workspaces
 
@@ -79,7 +79,7 @@ Limits: it moves one window per app (the main one); a full-screen window is left
 
 Open them from the menu (⌘,) or by opening Tyler again while it is running. There are three tabs:
 
-- **Positions:** what is in the menu, each with its shortcut, and the library to add more or draw your own. Click a shortcut and press the new keys; Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so. Only the positions in the menu have a working shortcut.
+- **Positions:** what is in the menu on top, and what can be added below. Select a position of the menu to change its shortcut: click the shortcut and press the new keys; Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so. Only the positions in the menu have a working shortcut.
 - **Workspaces:** your saved groups.
 - **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), whether pressing a shortcut again changes the size, Launch at login, and a button that restores the default menu, shortcuts and sizes (workspaces and the positions you drew are not touched).
 

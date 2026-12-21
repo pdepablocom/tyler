@@ -23,11 +23,11 @@ Al pulsar otra vez el mismo atajo, la ventana pasa al tamaño siguiente: un terc
 
 ### Más posiciones
 
-Esos ocho son solo los que trae el menú al empezar. En Ajustes → Positions hay una biblioteca con dos tercios, cuartos, tres cuartos, mitades de arriba y abajo, esquinas, sextos y Fill; un clic la mete en el menú, lista para darle un atajo. Y si la que se busca no está, se dibuja: se arrastra sobre una pantalla en miniatura y ahí irá la ventana.
+Esos ocho son solo los que trae el menú al empezar. Ajustes → Positions enseña arriba lo que hay en el menú y, debajo, todo lo que se puede añadir: dos tercios, cuartos, tres cuartos, mitades de arriba y abajo, esquinas, sextos y Fill. Con un clic, o arrastrándola hacia arriba, entra en el menú; al seleccionarla ahí se le da atajo, se mueve o se quita. Y si la que se busca no está, se dibuja: se arrastra sobre una pantalla en miniatura y ahí irá la ventana.
 
 ## El menú
 
-El icono de la barra abre una rejilla con un dibujo por comando. Al pasar el puntero, la línea de arriba dice el nombre y el atajo; un clic coloca la ventana que esté delante. Mientras no se señala nada, esa línea dice de qué app es la ventana que se va a mover. Debajo están los workspaces guardados y «Save Workspace…».
+El icono de la barra abre una rejilla con un dibujo por comando. Al pasar el puntero, la línea de arriba dice el nombre y el atajo; un clic coloca la ventana que esté delante. Mientras no se señala nada, esa línea dice de qué app es la ventana que se va a mover. Debajo, «Edit Positions…» abre los ajustes donde se cambia el menú, y después van los workspaces guardados y «Save Workspace…».
 
 ## Workspaces
 
@@ -43,7 +43,7 @@ Límites: mueve una ventana por app (la principal); una ventana a pantalla compl
 
 Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marcha. Tienen tres pestañas:
 
-- **Positions:** lo que hay en el menú, cada cosa con su atajo, y la biblioteca para añadir más o dibujar las propias. Clic en un atajo y se pulsan las teclas nuevas; Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa. Solo las posiciones que están en el menú tienen atajo en uso.
+- **Positions:** arriba lo que hay en el menú y abajo lo que se puede añadir. Se selecciona una posición del menú para cambiarle el atajo: clic en el atajo y se pulsan las teclas nuevas; Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa. Solo las posiciones que están en el menú tienen atajo en uso.
 - **Workspaces:** los grupos guardados.
 - **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), si repetir un atajo cambia el tamaño, Launch at login y el botón que devuelve el menú, los atajos y los tamaños a los de fábrica (los workspaces y las posiciones dibujadas no se tocan).
 

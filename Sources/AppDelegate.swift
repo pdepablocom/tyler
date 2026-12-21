@@ -105,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(grid)
         menu.addItem(.separator())
 
-        let add = NSMenuItem(title: "Add Positions…", action: #selector(showLibrary), keyEquivalent: "")
+        let add = NSMenuItem(title: "Edit Positions…", action: #selector(showPositions), keyEquivalent: "")
         add.target = self
         menu.addItem(add)
         menu.addItem(.separator())
@@ -198,10 +198,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings?.model.showWorkspaces()
     }
 
-    /// Settings on the Library, where positions are added to the menu and drawn.
-    @objc private func showLibrary() {
+    /// Settings on Positions, where the menu is edited.
+    @objc private func showPositions() {
         showSettings()
-        settings?.model.tab = .library
+        settings?.model.tab = .positions
     }
 
     @objc private func showSettings() {
@@ -240,9 +240,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if name == "settings" {
             showSettings()
             Remote.answer("Settings opened")
-        } else if name == "library" {
-            showLibrary()
-            Remote.answer("Library opened")
+        } else if name == "positions" {
+            showPositions()
+            Remote.answer("Positions opened")
         } else if name == "workspaces" {
             let all = Settings.shared.workspaces.map { workspace in
                 "\(workspace.name) [\(workspace.shortcut?.label ?? "no shortcut")]: "
@@ -266,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if let command = Commands.find(name) {
             Remote.answer(mover.run(command, askForAccess: false))
         } else {
-            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, library, workspaces, capture, apply <workspace>, "
+            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, positions, workspaces, capture, apply <workspace>, "
                 + Commands.everything.map(\.id).joined(separator: ", "))
         }
     }

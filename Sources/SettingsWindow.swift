@@ -2,11 +2,12 @@ import AppKit
 import Carbon.HIToolbox
 import ServiceManagement
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What the Settings window shows and changes. The saved values live in `Settings`.
 final class SettingsModel: ObservableObject {
     enum Tab: Hashable {
-        case positions, library, workspaces, general
+        case positions, workspaces, general
     }
 
     struct Problem {
@@ -29,6 +30,10 @@ final class SettingsModel: ObservableObject {
     /// The commands in the menu, and the ones waiting in the library.
     @Published private(set) var active: [Command] = []
     @Published private(set) var library: [Command] = []
+    /// The position of the menu whose shortcut and place are being edited.
+    @Published var selected: String?
+    /// The position being dragged, in the menu or towards it.
+    var dragging: String?
     @Published var gap: Double { didSet { Settings.shared.gap = gap } }
     @Published var expand: Double { didSet { Settings.shared.expand = expand } }
     @Published var center: Double { didSet { Settings.shared.center = center } }
@@ -71,6 +76,9 @@ final class SettingsModel: ObservableObject {
         }
         active = Commands.all
         library = everything.filter { command in !active.contains { $0.id == command.id } }
+        if !active.contains(where: { $0.id == selected }) {
+            selected = active.first?.id
+        }
         workspaces = Settings.shared.workspaces
     }
 
@@ -172,8 +180,55 @@ final class SettingsModel: ObservableObject {
             }
         }
         Settings.shared.enabled = active.map(\.id) + [command.id]
+        selected = command.id
         load()
         unavailable = applyShortcuts()
+    }
+
+    /// Moves a position of the menu one place earlier or later.
+    func move(_ command: Command, by offset: Int) {
+        var ids = active.map(\.id)
+        guard let index = ids.firstIndex(of: command.id), ids.indices.contains(index + offset) else { return }
+        ids.swapAt(index, index + offset)
+        Settings.shared.enabled = ids
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    /// Puts the dragged position where `target` is: moves it if it was in the menu already,
+    /// adds it if it came from below.
+    func drop(on target: String) {
+        guard let dragging, dragging != target, let command = Commands.find(dragging) else { return }
+        var ids = active.map(\.id)
+        guard let index = ids.firstIndex(of: target) else { return }
+        if let from = ids.firstIndex(of: dragging) {
+            ids.remove(at: from)
+            ids.insert(dragging, at: index)
+            Settings.shared.enabled = ids
+            selected = dragging
+            load()
+            unavailable = applyShortcuts()
+        } else {
+            add(command)
+            var added = active.map(\.id)
+            added.removeAll { $0 == dragging }
+            added.insert(dragging, at: index)
+            Settings.shared.enabled = added
+            load()
+            unavailable = applyShortcuts()
+        }
+    }
+
+    /// The dragged position let go over the menu's area, away from any other: it joins the end.
+    func dropAtEnd() {
+        guard let dragging, let command = Commands.find(dragging), !active.contains(where: { $0.id == dragging }) else { return }
+        add(command)
+    }
+
+    /// The dragged position let go over the ones that are not in the menu: it leaves it.
+    func dropOut() {
+        guard let command = active.first(where: { $0.id == dragging }) else { return }
+        remove(command)
     }
 
     /// Takes a position out of the menu. It goes back to the library.
@@ -195,6 +250,7 @@ final class SettingsModel: ObservableObject {
         custom.append(position)
         Settings.shared.customPositions = custom
         Settings.shared.enabled = active.map(\.id) + [position.id]
+        selected = position.id
         drawing = false
         load()
         unavailable = applyShortcuts()
@@ -367,13 +423,12 @@ private struct Diagram: View {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     /// Taller in snapshots, to see a whole tab without scrolling.
-    var height: CGFloat = 524
+    var height: CGFloat = 640
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $model.tab) {
                 Text("Positions").tag(SettingsModel.Tab.positions)
-                Text("Library").tag(SettingsModel.Tab.library)
                 Text("Workspaces").tag(SettingsModel.Tab.workspaces)
                 Text("General").tag(SettingsModel.Tab.general)
             }
@@ -386,7 +441,6 @@ struct SettingsView: View {
             Group {
                 switch model.tab {
                 case .positions: positions
-                case .library: library
                 case .workspaces: workspaces
                 case .general: general
                 }
@@ -421,41 +475,75 @@ struct SettingsView: View {
         )
     }
 
+    /// The menu as it is, on top, and everything that can join it, below: click or drag to
+    /// add, drag to reorder, and select one to change its shortcut.
     private var positions: some View {
         Form {
             Section {
-                ForEach(model.active, id: \.id) { command in
-                    HStack(spacing: 12) {
-                        diagram(command)
-                            .frame(width: 26, height: 20)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+                    ForEach(model.active, id: \.id) { command in
+                        let selected = model.selected == command.id
+                        Button {
+                            model.selected = command.id
+                        } label: {
+                            tile(command.title, note: model.shortcuts[command.id]?.label ?? "No shortcut", lines: 1) {
+                                diagram(command)
+                            }
+                            .padding(.vertical, 7)
+                            .background(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .fill(selected ? Color.accentColor.opacity(0.14) : Color.clear)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                    .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 1.5)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(command.title), in the menu")
+                        .onDrag {
+                            model.dragging = command.id
+                            return NSItemProvider(object: command.id as NSString)
+                        }
+                        .onDrop(of: [UTType.plainText], delegate: PositionDrop { model.drop(on: command.id) })
+                    }
+                }
+                .padding(.vertical, 2)
+                .onDrop(of: [UTType.plainText], delegate: PositionDrop { model.dropAtEnd() })
+
+                if let command = model.active.first(where: { $0.id == model.selected }) {
+                    HStack(spacing: 8) {
                         Text(command.title)
+                            .fontWeight(.semibold)
                             .lineLimit(1)
                         Spacer()
                         recorder(command.id, shortcut: model.shortcuts[command.id], name: command.title)
                         Button {
-                            model.remove(command)
+                            model.move(command, by: -1)
                         } label: {
-                            Image(systemName: "minus.circle.fill")
-                                .foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.left")
                         }
-                        .buttonStyle(.borderless)
-                        .help("Take \(command.title) out of the menu")
-                        .accessibilityLabel("Take \(command.title) out of the menu")
+                        .disabled(model.active.first?.id == command.id)
+                        .help("Move it earlier in the menu")
+                        .accessibilityLabel("Move \(command.title) earlier")
+                        Button {
+                            model.move(command, by: 1)
+                        } label: {
+                            Image(systemName: "chevron.right")
+                        }
+                        .disabled(model.active.last?.id == command.id)
+                        .help("Move it later in the menu")
+                        .accessibilityLabel("Move \(command.title) later")
+                        Button("Remove") { model.remove(command) }
+                            .help("Take it out of the menu")
                     }
                 }
-                Button("Add Positions…") { model.tab = .library }
             } header: {
                 Text("In the Menu")
             } footer: {
-                footnote("Click a shortcut and press the new keys. Delete clears it and Esc cancels. The Library has more positions, and a screen to draw your own.")
+                footnote("Select a position to change its shortcut: click the shortcut and press the new keys (Delete clears it, Esc cancels). Drag to reorder.")
             }
-        }
-    }
 
-    // MARK: - Library
-
-    private var library: some View {
-        Form {
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 10) {
                     Button {
@@ -479,6 +567,11 @@ struct SettingsView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Add \(command.title) to the menu")
+                        .accessibilityLabel("Add \(command.title) to the menu")
+                        .onDrag {
+                            model.dragging = command.id
+                            return NSItemProvider(object: command.id as NSString)
+                        }
                         .contextMenu {
                             if model.isCustom(command) {
                                 Button("Delete \(command.title)", role: .destructive) { model.delete(command) }
@@ -487,24 +580,34 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                .onDrop(of: [UTType.plainText], delegate: PositionDrop { model.dropOut() })
             } header: {
                 Text("Add to the Menu")
             } footer: {
-                footnote("Click a position to put it in the menu; it then shows under Positions, where you give it a shortcut. Draw Your Own makes one that is not here.")
+                footnote("Click a position, or drag it up, to put it in the menu. Draw Your Own makes one that is not here.")
             }
         }
     }
 
-    /// One cell of the library: a diagram over its name.
-    private func tile<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 5) {
+    /// One cell: a diagram over its name, and under it a note such as its shortcut.
+    private func tile<Content: View>(
+        _ title: String, note: String? = nil, lines: Int = 2, @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(spacing: 4) {
             content()
                 .frame(width: 39, height: 30)
+                .padding(.bottom, 1)
             Text(title)
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(note == nil ? .secondary : .primary)
                 .multilineTextAlignment(.center)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(lines, reservesSpace: true)
+            if let note {
+                Text(note)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity)
         .contentShape(Rectangle())
@@ -692,6 +795,20 @@ struct SettingsView: View {
     }
 }
 
+/// What happens when a dragged position is let go over a place that takes it.
+private struct PositionDrop: DropDelegate {
+    let action: () -> Void
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        action()
+        return true
+    }
+}
+
 /// Draws a position: drag across a small screen divided in twelve columns and six rows, which
 /// is enough for halves, thirds, fourths and sixths.
 struct PositionEditor: View {
@@ -829,7 +946,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     /// One tab of the window as a PNG, drawn without showing it, for `Tyler --render-ui`.
-    static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false, height: CGFloat = 524) -> Data? {
+    static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false, height: CGFloat = 640) -> Data? {
         let model = SettingsModel()
         model.tab = tab
         if model.workspaces.isEmpty {

@@ -10,7 +10,7 @@ if arguments.contains("--selftest") {
 if let flag = arguments.firstIndex(of: "--make-icon") {
     let paths = Array(arguments[(flag + 1)...])
     guard let iconset = paths.first else {
-        print("usage: Tiler --make-icon <folder.iconset> [menu-bar-preview.png]")
+        print("usage: Tyler --make-icon <folder.iconset> [menu-bar-preview.png]")
         exit(1)
     }
     do {
@@ -37,6 +37,7 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
         ("menu-light.png", picker.snapshot(hovering: nil, dark: false)),
         ("menu-light-hover.png", picker.snapshot(hovering: 2, dark: false)),
         ("menu-dark-hover.png", picker.snapshot(hovering: 6, dark: true)),
+        ("menu-wide.png", picker.snapshot(hovering: 4, dark: false, width: 230)),
         ("settings-shortcuts.png", SettingsWindow.snapshot(.shortcuts)),
         ("settings-workspaces.png", SettingsWindow.snapshot(.workspaces)),
         ("settings-general.png", SettingsWindow.snapshot(.general)),
@@ -51,7 +52,7 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
     exit(0)
 }
 
-// `Tiler first-third`, `Tiler status`: handed to the app that is already running.
+// `Tyler first-third`, `Tyler status`: handed to the app that is already running.
 if let command = arguments.first, !command.hasPrefix("-") {
     exit(Remote.send(arguments.joined(separator: " ")) ? 0 : 1)
 }

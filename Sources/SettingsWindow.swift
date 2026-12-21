@@ -239,7 +239,7 @@ final class SettingsModel: ObservableObject {
                 try SMAppService.mainApp.unregister()
             }
         } catch {
-            problem = Problem(title: "Tiler could not change Launch at Login", message: error.localizedDescription)
+            problem = Problem(title: "Tyler could not change Launch at Login", message: error.localizedDescription)
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -528,7 +528,7 @@ struct SettingsView: View {
 }
 
 /// The Settings window. It is built when opened and let go when closed, so SwiftUI costs
-/// nothing while Tiler sits in the menu bar.
+/// nothing while Tyler sits in the menu bar.
 final class SettingsWindow: NSObject, NSWindowDelegate {
     let model = SettingsModel()
     private var window: NSWindow?
@@ -537,7 +537,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         model.refresh(unavailable: unavailable)
         if window == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(model: model)))
-            window.title = "Tiler Settings"
+            window.title = "Tyler Settings"
             window.styleMask = [.titled, .closable, .miniaturizable]
             window.isReleasedWhenClosed = false
             window.delegate = self
@@ -561,7 +561,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in self?.window = nil }
     }
 
-    /// One tab of the window as a PNG, drawn without showing it, for `Tiler --render-ui`.
+    /// One tab of the window as a PNG, drawn without showing it, for `Tyler --render-ui`.
     static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false) -> Data? {
         let model = SettingsModel()
         model.tab = tab

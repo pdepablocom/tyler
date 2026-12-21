@@ -5,11 +5,11 @@
 	<key>CFBundleIdentifier</key>
 	<string>com.pdepablo.tiler</string>
 	<key>CFBundleName</key>
-	<string>Tiler</string>
+	<string>Tyler</string>
 	<key>CFBundleDisplayName</key>
-	<string>Tiler</string>
+	<string>Tyler</string>
 	<key>CFBundleExecutable</key>
-	<string>Tiler</string>
+	<string>Tyler</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundlePackageType</key>

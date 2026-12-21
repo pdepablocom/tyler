@@ -1,12 +1,12 @@
 #!/bin/sh
-# Builds build/Tiler.app with the command line tools alone (no Xcode needed).
+# Builds build/Tyler.app with the command line tools alone (no Xcode needed).
 # SIGN_ID names a code signing identity; without one the local certificate is used if it
 # exists, and otherwise the app is signed ad hoc.
 set -eu
 cd "$(dirname "$0")"
 
-APP="build/Tiler.app"
-BIN="$APP/Contents/MacOS/Tiler"
+APP="build/Tyler.app"
+BIN="$APP/Contents/MacOS/Tyler"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 

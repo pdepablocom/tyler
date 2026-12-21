@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = Icon.menuBar
-        statusItem.button?.setAccessibilityLabel("Tiler")
+        statusItem.button?.setAccessibilityLabel("Tyler")
         statusItem.menu = buildMenu()
         NSApp.mainMenu = buildMainMenu()
 
@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// Opening Tiler again while it runs shows its Settings, so the app stays reachable even
+    /// Opening Tyler again while it runs shows its Settings, so the app stays reachable even
     /// when its icon is hidden behind the notch.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
         showSettings()
@@ -69,12 +69,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return failed
     }
 
-    /// Without Accessibility access Tiler can do nothing, so it says where it is and how to
+    /// Without Accessibility access Tyler can do nothing, so it says where it is and how to
     /// grant it.
     private func showAccessAlert() {
         let alert = NSAlert()
-        alert.messageText = "Tiler needs Accessibility access"
-        alert.informativeText = "Tiler lives in the menu bar: look for the tall tile with two smaller ones beside it.\n\nTo move windows it needs your permission. Turn on Tiler in System Settings → Privacy & Security → Accessibility."
+        alert.messageText = "Tyler needs Accessibility access"
+        alert.informativeText = "Tyler lives in the menu bar: look for the tall tile with two smaller ones beside it.\n\nTo move windows it needs your permission. Turn on Tyler in System Settings → Privacy & Security → Accessibility."
         alert.addButton(withTitle: "Open Accessibility Settings")
         alert.addButton(withTitle: "Later")
         NSApp.activate(ignoringOtherApps: true)
@@ -106,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
 
         // The workspaces go above this item, put there each time the menu opens.
-        let save = NSMenuItem(title: "Save Windows as Workspace…", action: #selector(saveWorkspace), keyEquivalent: "")
+        let save = NSMenuItem(title: "Save Workspace…", action: #selector(saveWorkspace), keyEquivalent: "")
         save.target = self
         menu.addItem(save)
         menu.addItem(.separator())
@@ -114,11 +114,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let settings = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
-        menu.addItem(NSMenuItem(title: "Quit Tiler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.addItem(NSMenuItem(title: "Quit Tyler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         return menu
     }
 
-    /// Tiler shows no menu bar of its own, but this is what makes ⌘W, ⌘, and ⌘Q work while
+    /// Tyler shows no menu bar of its own, but this is what makes ⌘W, ⌘, and ⌘Q work while
     /// its Settings window is in front.
     private func buildMainMenu() -> NSMenu {
         let app = NSMenu()
@@ -126,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settings.target = self
         app.addItem(settings)
         app.addItem(NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
-        app.addItem(NSMenuItem(title: "Quit Tiler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        app.addItem(NSMenuItem(title: "Quit Tyler", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         let main = NSMenu()
         let item = NSMenuItem()
         item.submenu = app
@@ -147,7 +147,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard let save = menu.items.firstIndex(where: { $0.action == #selector(saveWorkspace) }) else { return }
         for (offset, workspace) in Settings.shared.workspaces.enumerated() {
-            let item = NSMenuItem(title: workspace.name, action: #selector(applyWorkspace(_:)), keyEquivalent: "")
+            // A long name would widen the whole menu and spread the grid above it.
+            let name = workspace.name.count > 24 ? workspace.name.prefix(23) + "…" : workspace.name
+            let item = NSMenuItem(title: name, action: #selector(applyWorkspace(_:)), keyEquivalent: "")
             item.target = self
             item.tag = Self.workspaceTag
             item.representedObject = workspace.id
@@ -211,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// A command sent by `Tiler <command>` from a terminal.
+    /// A command sent by `Tyler <command>` from a terminal.
     @objc private func remoteRequest(_ note: Notification) {
         guard let name = note.object as? String else { return }
         if name == "status" {

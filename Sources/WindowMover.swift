@@ -21,7 +21,7 @@ final class WindowMover {
         _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
     }
 
-    /// Runs a command on the window in front. The text says what happened, for `Tiler <command>`
+    /// Runs a command on the window in front. The text says what happened, for `Tyler <command>`
     /// in a terminal; shortcuts and the menu ignore it and beep when nothing can be done.
     @discardableResult
     func run(_ action: Action, askForAccess: Bool = true) -> String {

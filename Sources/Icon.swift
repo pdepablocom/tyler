@@ -1,7 +1,7 @@
 import AppKit
 import CoreImage
 
-/// Tiler's mark: a tall piece on the left and two pieces stacked on the right, each a little
+/// Tyler's mark: a tall piece on the left and two pieces stacked on the right, each a little
 /// different in size and a little turned, as if placed by hand. The pieces have continuous
 /// corners (squircles). The menu bar icon and the app icon are drawn from the same shapes.
 enum Icon {
@@ -84,9 +84,9 @@ enum Icon {
         var plate: (top: CGFloat, bottom: CGFloat) = (0.2, 0.03)
         /// A pool of light on the upper part of the plate.
         var ambient: CGFloat = 0.1
-        /// How much each piece frosts toward white, in the order of `pieces`: the tall one is
-        /// nearly milk glass and the two beside it are clearer, one layer each.
-        var frost: [CGFloat] = [0.8, 0.26, 0.14]
+        /// How much each piece frosts toward white, in the order of `pieces`. All three are
+        /// white milk glass; lower values make a piece clearer, down to see-through.
+        var frost: [CGFloat] = [0.97, 0.97, 0.97]
         /// How far each piece floats over the plate: scales its shadow, its caustic and how
         /// far it shifts what is behind it.
         var lift: [CGFloat] = [1.3, 0.95, 0.7]
@@ -238,7 +238,7 @@ enum Icon {
             // The frost: white through the body, fuller near the top where the light enters.
             let frost = glass.frost[index]
             layer.drawLinearGradient(
-                gradient([(0, 1, min(1, frost * 1.08)), (1, 0.86, frost * 0.82)]),
+                gradient([(0, 1, min(1, frost * 1.08)), (1, 0.93, frost * 0.9)]),
                 start: CGPoint(x: box.midX, y: box.maxY), end: CGPoint(x: box.midX, y: box.minY), options: []
             )
 

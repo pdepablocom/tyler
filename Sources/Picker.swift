@@ -45,9 +45,13 @@ enum Glyph {
 /// names it and shows its shortcut on the top line; clicking runs it.
 final class PickerView: NSView {
     private static let columns = 4
-    private static let cell = NSSize(width: 52, height: 44)
-    private static let margin: CGFloat = 10
-    private static let header: CGFloat = 28
+    /// The same inset the menu gives its item titles, so the grid lines up with them on
+    /// both sides however wide the menu is.
+    private static let inset: CGFloat = 16
+    /// The space between diagrams when the menu is as narrow as it can be.
+    private static let space: CGFloat = 16
+    private static let header: CGFloat = 26
+    private static let row: CGFloat = 36
     private static let bottom: CGFloat = 4
 
     var onPick: ((Command) -> Void)?
@@ -65,11 +69,14 @@ final class PickerView: NSView {
 
     init() {
         let rows = CGFloat((Commands.all.count + Self.columns - 1) / Self.columns)
+        let columns = CGFloat(Self.columns)
         super.init(frame: NSRect(
             x: 0, y: 0,
-            width: Self.margin * 2 + CGFloat(Self.columns) * Self.cell.width,
-            height: Self.header + rows * Self.cell.height + Self.bottom
+            width: Self.inset * 2 + columns * Glyph.size.width + (columns - 1) * Self.space,
+            height: Self.header + rows * Self.row + Self.bottom
         ))
+        // The menu stretches the grid to its own width when an item below is wider.
+        autoresizingMask = [.width]
         setAccessibilityLabel("Layouts")
     }
 
@@ -78,16 +85,25 @@ final class PickerView: NSView {
 
     override var isFlipped: Bool { true }
 
-    private func cellRect(_ index: Int) -> NSRect {
-        NSRect(
-            x: Self.margin + CGFloat(index % Self.columns) * Self.cell.width,
-            y: Self.header + CGFloat(index / Self.columns) * Self.cell.height,
-            width: Self.cell.width, height: Self.cell.height
+    /// Where a command's diagram is drawn: the first and last of a row sit on the insets and
+    /// the rest are spread evenly between them.
+    private func glyphRect(_ index: Int) -> NSRect {
+        let span = bounds.width - Self.inset * 2 - Glyph.size.width
+        let step = span / CGFloat(Self.columns - 1)
+        return NSRect(
+            x: Self.inset + CGFloat(index % Self.columns) * step,
+            y: Self.header + CGFloat(index / Self.columns) * Self.row + (Self.row - Glyph.size.height) / 2,
+            width: Glyph.size.width, height: Glyph.size.height
         )
     }
 
+    /// The highlight behind a diagram, which is also what the pointer has to be over.
+    private func cellRect(_ index: Int) -> NSRect {
+        glyphRect(index).insetBy(dx: -7, dy: -6)
+    }
+
     private func index(at point: NSPoint) -> Int? {
-        commands.indices.first { cellRect($0).contains(point) }
+        commands.indices.first { cellRect($0).insetBy(dx: -1, dy: -2).contains(point) }
     }
 
     // MARK: - Drawing
@@ -106,28 +122,23 @@ final class PickerView: NSView {
             .foregroundColor: command == nil ? NSColor.secondaryLabelColor : NSColor.labelColor,
         ])
         let baseline = (Self.header - title.size().height) / 2 + 2
-        title.draw(at: NSPoint(x: 17, y: baseline))
+        title.draw(at: NSPoint(x: Self.inset, y: baseline))
         if let command, let shortcut = Settings.shared.shortcut(for: command) {
             let keys = NSAttributedString(string: shortcut.label, attributes: [
                 .font: font, .foregroundColor: NSColor.secondaryLabelColor,
             ])
-            keys.draw(at: NSPoint(x: bounds.maxX - 17 - keys.size().width, y: baseline))
+            keys.draw(at: NSPoint(x: bounds.maxX - Self.inset - keys.size().width, y: baseline))
         }
 
         for (index, command) in commands.enumerated() {
-            let cell = cellRect(index)
             let highlighted = hovered == index
             if highlighted {
                 context.setFillColor(NSColor.selectedContentBackgroundColor.cgColor)
-                context.addPath(Icon.squircle(cell.insetBy(dx: 2, dy: 2), radius: 10))
+                context.addPath(Icon.squircle(cellRect(index), radius: 8))
                 context.fillPath()
             }
-            let glyph = NSRect(
-                x: cell.midX - Glyph.size.width / 2, y: cell.midY - Glyph.size.height / 2,
-                width: Glyph.size.width, height: Glyph.size.height
-            )
             Glyph.draw(
-                Settings.shared.region(for: command.action), in: glyph,
+                Settings.shared.region(for: command.action), in: glyphRect(index),
                 color: highlighted ? .white : .labelColor, context: context
             )
         }
@@ -168,8 +179,11 @@ final class PickerView: NSView {
 
     // MARK: - Snapshot
 
-    /// The grid as a PNG at Retina size, for `Tiler --render-ui`.
-    func snapshot(hovering index: Int?, dark: Bool) -> Data? {
+    /// The grid as a PNG at Retina size, for `Tyler --render-ui`.
+    func snapshot(hovering index: Int?, dark: Bool, width: CGFloat? = nil) -> Data? {
+        if let width {
+            setFrameSize(NSSize(width: width, height: frame.height))
+        }
         appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         backdrop = dark ? NSColor(white: 0.16, alpha: 1) : NSColor(white: 0.95, alpha: 1)
         hovered = index

@@ -1,7 +1,7 @@
 import Foundation
 
-/// `Tiler left-half` in a terminal asks the running app to run that command, and prints what
-/// it answers. `Tiler status` asks whether it has Accessibility access.
+/// `Tyler left-half` in a terminal asks the running app to run that command, and prints what
+/// it answers. `Tyler status` asks whether it has Accessibility access.
 enum Remote {
     static let request = Notification.Name("com.pdepablo.tiler.request")
     static let reply = Notification.Name("com.pdepablo.tiler.reply")
@@ -19,7 +19,7 @@ enum Remote {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
         }
         center.removeObserver(observer)
-        print(answer ?? "Tiler is not running")
+        print(answer ?? "Tyler is not running")
         return answer != nil
     }
 

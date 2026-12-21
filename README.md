@@ -1,4 +1,4 @@
-# Tiler
+# Tyler
 
 App de barra de menús para macOS que coloca la ventana activa en tercios, mitades o en el centro de la pantalla, con atajos o desde un selector visual, y que guarda grupos de apps colocadas (workspaces) para volver a ponerlas con un atajo.
 
@@ -25,7 +25,7 @@ El icono de la barra abre una rejilla con un dibujo por comando. Al pasar el pun
 
 Un workspace es una lista de apps, cada una con su sitio: WhatsApp en el primer tercio y Slack en los otros dos, por ejemplo.
 
-- **Guardar:** se colocan las ventanas como se quieran y se elige «Save Windows as Workspace…» en el menú, o «Save Current Windows as a Workspace» en Ajustes. Tiler guarda una ventana por app de las que se ven en esa pantalla; las que están tapadas por otras se quedan fuera. Si una ventana coincide con una posición (un tercio, una mitad), la guarda como esa posición; si no, la guarda tal cual está («As Saved»).
+- **Guardar:** se colocan las ventanas como se quieran y se elige «Save Windows as Workspace…» en el menú, o «Save Current Windows as a Workspace» en Ajustes. Tyler guarda una ventana por app de las que se ven en esa pantalla; las que están tapadas por otras se quedan fuera. Si una ventana coincide con una posición (un tercio, una mitad), la guarda como esa posición; si no, la guarda tal cual está («As Saved»).
 - **Aplicar:** con su atajo (el primero recibe ⌃⌥1, el segundo ⌃⌥2…), desde el menú o con Apply en Ajustes. Cada app va a su sitio en la pantalla que se esté usando; las que están cerradas se abren y se colocan en cuanto tienen ventana. La primera app de la lista queda delante.
 - **Editar:** en Ajustes → Workspaces se cambia el nombre, el atajo y la posición de cada app, se quitan apps o se añade cualquiera de las que estén abiertas.
 
@@ -33,13 +33,13 @@ Límites: mueve una ventana por app (la principal); una ventana a pantalla compl
 
 ## Ajustes
 
-Se abren desde el menú (⌘,) o abriendo Tiler otra vez cuando ya está en marcha. Tienen tres pestañas:
+Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marcha. Tienen tres pestañas:
 
 - **Shortcuts:** clic en un atajo y se pulsan las teclas nuevas. Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa.
 - **Workspaces:** los grupos guardados.
 - **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), Launch at login y el botón que devuelve atajos y tamaños a los de fábrica (los workspaces no se tocan).
 
-Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tiler`).
+Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tiler`). El identificador conserva el nombre con el que nació la app, Tiler: cambiarlo haría perder el permiso de Accesibilidad y los ajustes guardados.
 
 ## Compilar y abrir
 
@@ -48,25 +48,25 @@ Los valores se guardan en las preferencias de la app (`defaults read com.pdepabl
 ```
 
 ```bash
-open build/Tiler.app
+open build/Tyler.app
 ```
 
-Solo hacen falta las Command Line Tools; no hace falta Xcode. `build.sh` compila para Apple silicon, dibuja el icono, firma y pasa las comprobaciones de geometría (`Tiler --selftest`).
+Solo hacen falta las Command Line Tools; no hace falta Xcode. `build.sh` compila para Apple silicon, dibuja el icono, firma y pasa las comprobaciones de geometría (`Tyler --selftest`).
 
-La primera vez hay que activar Tiler en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. Sin ese permiso no puede mover ventanas.
+La primera vez hay que activar Tyler en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. Sin ese permiso no puede mover ventanas.
 
-`build.sh` firma con el certificado local «P de Pablo Local Signing» del llavero de inicio de sesión, así que el permiso se conserva al recompilar. En un Mac sin ese certificado la app se firma ad hoc: macOS la trata como nueva en cada compilación y hay que quitar Tiler de la lista de Accesibilidad y añadirla otra vez. `SIGN_ID="nombre" ./build.sh` firma con otra identidad.
+`build.sh` firma con el certificado local «P de Pablo Local Signing» del llavero de inicio de sesión, así que el permiso se conserva al recompilar. En un Mac sin ese certificado la app se firma ad hoc: macOS la trata como nueva en cada compilación y hay que quitar Tyler de la lista de Accesibilidad y añadirla otra vez. `SIGN_ID="nombre" ./build.sh` firma con otra identidad.
 
 ## Desde la terminal
 
-Con Tiler abierta, el mismo ejecutable le pasa órdenes y escribe lo que ha pasado:
+Con Tyler abierta, el mismo ejecutable le pasa órdenes y escribe lo que ha pasado:
 
 ```bash
-build/Tiler.app/Contents/MacOS/Tiler status
+build/Tyler.app/Contents/MacOS/Tyler status
 ```
 
 ```bash
-build/Tiler.app/Contents/MacOS/Tiler left-half
+build/Tyler.app/Contents/MacOS/Tyler left-half
 ```
 
 - `status` dice si tiene permiso de Accesibilidad, dónde está el icono y qué atajos ha rechazado el sistema.
@@ -75,11 +75,11 @@ build/Tiler.app/Contents/MacOS/Tiler left-half
 - `workspaces` lista los workspaces guardados, `capture` dice qué ventanas guardaría ahora mismo (sin guardar nada) y `apply <nombre>` aplica uno.
 - El id de un comando (`first-third`, `center-third`, `last-third`, `restore`, `left-half`, `right-half`, `expand`, `center`) mueve la ventana que esté delante y devuelve de dónde a dónde.
 
-Para revisar la interfaz sin abrirla, `Tiler --render-ui <carpeta>` dibuja la rejilla del menú y las tres pestañas de ajustes en PNG.
+Para revisar la interfaz sin abrirla, `Tyler --render-ui <carpeta>` dibuja la rejilla del menú y las tres pestañas de ajustes en PNG.
 
 ## Icono
 
-Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y con esquinas de squircle. En el icono de la app cada pieza es una lámina de cristal a su altura: la alta casi opaca y las otras dos más claras. Cada una deja ver, esmerilado y un poco curvado, lo que tiene debajo; el canto recoge la luz arriba a la izquierda y la suelta abajo a la derecha, y debajo proyecta su sombra y un poco de luz. Todo en grises, sin color. macOS añade encima el brillo del contorno. La barra de menús usa el mismo dibujo en plano. Todo sale de `Sources/Icon.swift`; los valores del cristal están en `Icon.Glass`.
+Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y con esquinas de squircle. En el icono de la app las tres son láminas de cristal blanco, cada una a su altura sobre la placa: el canto recoge la luz arriba a la izquierda y la suelta abajo a la derecha, y debajo proyecta su sombra y un poco de luz. Todo en grises, sin color. macOS añade encima el brillo del contorno. La barra de menús usa el mismo dibujo en plano. Todo sale de `Sources/Icon.swift`; los valores del cristal están en `Icon.Glass`.
 
 ## Código
 

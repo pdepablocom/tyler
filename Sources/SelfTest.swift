@@ -1,7 +1,7 @@
 import Carbon.HIToolbox
 import CoreGraphics
 
-/// Checks of the geometry that need no window and no permission. Run with `Tiler --selftest`.
+/// Checks of the geometry that need no window and no permission. Run with `Tyler --selftest`.
 enum SelfTest {
     static func run() -> Bool {
         var failures = 0

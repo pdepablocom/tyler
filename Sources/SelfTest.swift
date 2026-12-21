@@ -115,6 +115,11 @@ enum SelfTest {
         check(PositionEditor.region(from: CGPoint(x: 380, y: 230), to: CGPoint(x: 200, y: 130), in: sheet)
             == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5), "drawing backwards")
 
+        // An arrow recorded with no character still shows its arrow.
+        check(Shortcut(keyCode: UInt32(kVK_RightArrow), modifiers: UInt32(controlKey | optionKey | shiftKey), key: "").label == "⌃⌥⇧→",
+              "arrow label without a character")
+        check(Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey), key: " ").label == "⌘Space", "space label")
+
         let left = Commands.find("left-half")?.shortcut
         check(left?.label == "⌃⌥⇧←", "shortcut label")
         check(Shortcut(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | controlKey), key: "k").label == "⌃⌘K", "letter label")

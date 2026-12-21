@@ -41,6 +41,11 @@ final class WindowMover {
     }
 
     private func perform(_ pressed: Command) -> (moved: Bool, text: String) {
+        // Tyler's Settings window has one size. It is also in front right after a shortcut is
+        // recorded, with the keys still held, and must not jump away then. No beep either.
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            return (true, "Tyler's own window is left alone")
+        }
         guard let window = focusedWindow(), let current = frame(of: window) else {
             return (false, "no window in front")
         }

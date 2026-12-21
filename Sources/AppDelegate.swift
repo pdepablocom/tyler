@@ -159,7 +159,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.tag = Self.workspaceTag
             item.representedObject = workspace.id
             if let shortcut = workspace.shortcut, !failed.contains(workspace.id.uuidString) {
-                item.keyEquivalent = shortcut.key.lowercased()
+                item.keyEquivalent = shortcut.menuKey
                 item.keyEquivalentModifierMask = shortcut.modifierFlags
             }
             menu.insertItem(item, at: save + offset)

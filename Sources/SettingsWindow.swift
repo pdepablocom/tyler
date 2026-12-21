@@ -139,7 +139,9 @@ final class SettingsModel: ObservableObject {
         if flags.contains(.option) { modifiers |= optionKey }
         if flags.contains(.shift) { modifiers |= shiftKey }
         if flags.contains(.command) { modifiers |= cmdKey }
-        let key = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers ?? ""
+        // For the arrows the first of these is an empty string, not nil.
+        let plain = event.characters(byApplyingModifiers: []) ?? ""
+        let key = plain.isEmpty ? event.charactersIgnoringModifiers ?? "" : plain
         assign(Shortcut(keyCode: UInt32(event.keyCode), modifiers: UInt32(modifiers), key: key), to: id)
         stopRecording()
     }

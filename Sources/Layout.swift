@@ -40,24 +40,38 @@ struct Shortcut: Equatable, Codable {
         if modifiers & UInt32(optionKey) != 0 { text += "⌥" }
         if modifiers & UInt32(shiftKey) != 0 { text += "⇧" }
         if modifiers & UInt32(cmdKey) != 0 { text += "⌘" }
-        return text + Self.name(of: key)
+        return text + keyName
     }
 
-    private static func name(of key: String) -> String {
-        guard let value = key.unicodeScalars.first?.value else { return "?" }
-        switch value {
-        case 0xF700: return "↑"
-        case 0xF701: return "↓"
-        case 0xF702: return "←"
-        case 0xF703: return "→"
-        case 0x03, 0x0D: return "↩"
-        case 0x09: return "⇥"
-        case 0x20: return "Space"
-        case 0x08, 0x7F: return "⌫"
-        case 0xF728: return "⌦"
-        case 0xF704...0xF70F: return "F\(value - 0xF703)"
-        default: return key.uppercased()
+    /// Keys that type nothing readable are named by their key code, which never depends on
+    /// what the system reports as their character (for the arrows it can be nothing at all).
+    private static let named: [Int: String] = [
+        kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
+        kVK_Return: "↩", kVK_ANSI_KeypadEnter: "⌤", kVK_Tab: "⇥", kVK_Space: "Space",
+        kVK_Delete: "⌫", kVK_ForwardDelete: "⌦", kVK_Escape: "⎋",
+        kVK_Home: "↖", kVK_End: "↘", kVK_PageUp: "⇞", kVK_PageDown: "⇟",
+        kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6",
+        kVK_F7: "F7", kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12",
+    ]
+
+    /// The arrows as a menu's key equivalent wants them.
+    private static let menuCharacters: [Int: UInt32] = [
+        kVK_UpArrow: 0xF700, kVK_DownArrow: 0xF701, kVK_LeftArrow: 0xF702, kVK_RightArrow: 0xF703,
+    ]
+
+    private var keyName: String {
+        if let name = Self.named[Int(keyCode)] {
+            return name
         }
+        return key.isEmpty ? "?" : key.uppercased()
+    }
+
+    /// The key as a menu item's key equivalent.
+    var menuKey: String {
+        if let character = Self.menuCharacters[Int(keyCode)], let scalar = UnicodeScalar(character) {
+            return String(Character(scalar))
+        }
+        return key.lowercased()
     }
 }
 

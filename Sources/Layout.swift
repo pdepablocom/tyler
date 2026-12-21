@@ -93,10 +93,10 @@ struct CustomPosition: Codable, Equatable {
 }
 
 enum Commands {
-    private static func arrow(_ keyCode: Int, _ character: UInt32, shift: Bool = false) -> Shortcut {
+    private static func arrow(_ keyCode: Int, _ character: UInt32) -> Shortcut {
         Shortcut(
             keyCode: UInt32(keyCode),
-            modifiers: UInt32(controlKey | optionKey | (shift ? shiftKey : 0)),
+            modifiers: UInt32(controlKey | optionKey),
             key: String(Character(UnicodeScalar(character)!))
         )
     }
@@ -119,16 +119,16 @@ enum Commands {
     /// Every position Tyler comes with. Only the ones in `defaults` start in the menu; the
     /// rest wait in Settings to be added.
     static let library: [Command] = [
-        part("first-third", "First Third", "Thirds", columns: 1...1, of: 3, shortcut: arrow(kVK_LeftArrow, 0xF702)),
-        part("center-third", "Center Third", "Thirds", columns: 2...2, of: 3, shortcut: arrow(kVK_UpArrow, 0xF700)),
-        part("last-third", "Last Third", "Thirds", columns: 3...3, of: 3, shortcut: arrow(kVK_RightArrow, 0xF703)),
+        part("first-third", "First Third", "Thirds", columns: 1...1, of: 3),
+        part("center-third", "Center Third", "Thirds", columns: 2...2, of: 3),
+        part("last-third", "Last Third", "Thirds", columns: 3...3, of: 3),
         part("first-two-thirds", "First Two Thirds", "Thirds", columns: 1...2, of: 3),
         part("center-two-thirds", "Center Two Thirds", "Thirds", columns: 2...5, of: 6),
         part("last-two-thirds", "Last Two Thirds", "Thirds", columns: 2...3, of: 3),
 
-        part("left-half", "Left Half", "Halves", columns: 1...1, of: 2, shortcut: arrow(kVK_LeftArrow, 0xF702, shift: true)),
+        part("left-half", "Left Half", "Halves", columns: 1...1, of: 2, shortcut: arrow(kVK_LeftArrow, 0xF702)),
         part("center-half", "Center Half", "Halves", columns: 2...3, of: 4),
-        part("right-half", "Right Half", "Halves", columns: 2...2, of: 2, shortcut: arrow(kVK_RightArrow, 0xF703, shift: true)),
+        part("right-half", "Right Half", "Halves", columns: 2...2, of: 2, shortcut: arrow(kVK_RightArrow, 0xF703)),
         part("top-half", "Top Half", "Halves", columns: 1...1, of: 1, rows: 1...1, over: 2),
         part("bottom-half", "Bottom Half", "Halves", columns: 1...1, of: 1, rows: 2...2, over: 2),
 
@@ -152,27 +152,31 @@ enum Commands {
         part("bottom-right-sixth", "Bottom Right Sixth", "Sixths", columns: 3...3, of: 3, rows: 2...2, over: 2),
 
         Command(id: "expand", title: "Expand", action: .expand,
-                shortcut: arrow(kVK_UpArrow, 0xF700, shift: true), group: "Sizes"),
-        Command(id: "center", title: "Center", action: .center,
-                shortcut: arrow(kVK_DownArrow, 0xF701, shift: true), group: "Sizes"),
+                shortcut: arrow(kVK_UpArrow, 0xF700), group: "Sizes"),
+        Command(id: "center", title: "Center", action: .center, shortcut: nil, group: "Sizes"),
         part("fill", "Fill", "Sizes", columns: 1...1, of: 1),
         Command(id: "restore", title: "Restore", action: .restore,
                 shortcut: arrow(kVK_DownArrow, 0xF701), group: "Sizes"),
     ]
 
-    /// What the menu holds until Settings changes it, four to a row: thirds on the plain
-    /// arrows, and the same arrows with Shift for halves and sizes.
+    /// What the menu and the panel hold until Settings changes it, four to a row. Only the
+    /// first row has shortcuts, one per arrow; the rest are a repeated arrow or the panel away.
     static let defaults = [
-        "first-third", "center-third", "last-third", "restore",
-        "left-half", "right-half", "expand", "center",
+        "left-half", "right-half", "expand", "restore",
+        "first-third", "center-third", "last-third", "center",
+        "first-two-thirds", "center-two-thirds", "last-two-thirds", "fill",
     ]
 
-    /// Pressing a shortcut again steps along its ring, starting from the command pressed.
+    /// Pressing a shortcut again steps along its ring, starting from the command pressed:
+    /// the left arrow gives a half, then a third, then two thirds.
     static let rings = [
-        ["first-third", "left-half", "first-two-thirds"],
-        ["center-third", "center-half", "center-two-thirds"],
-        ["last-third", "right-half", "last-two-thirds"],
+        ["left-half", "first-third", "first-two-thirds"],
+        ["right-half", "last-third", "last-two-thirds"],
+        ["expand", "center-third", "center"],
     ]
+
+    /// Opens and closes the panel.
+    static let panelShortcut = Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), key: " ")
 
     /// The library and the positions the user drew.
     static var everything: [Command] {

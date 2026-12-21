@@ -4,32 +4,32 @@
 
 [Español](README.es.md)
 
-A small macOS menu bar app that puts the window in front in a third, a half or the middle of the screen, with a shortcut or from a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
+A small macOS menu bar app that puts the window in front in a half, a third or the middle of the screen, with four arrows, a floating panel or a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
 
-I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,800 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
+I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 3,200 lines of Swift in twelve files, small enough to read in one sitting and to change into yours.
 
-<img src="docs/menu.png" width="184" alt="The menu: a grid of eight layout diagrams, with Last Third highlighted">
+<img src="docs/menu.png" width="184" alt="The menu: a grid of twelve layout diagrams in three rows, with Expand highlighted">
 
-## Commands
+## Four arrows and a panel
 
-| Command | What it does | Shortcut |
-| --- | --- | --- |
-| First Third | Left third | ⌃⌥← |
-| Center Third | Middle third | ⌃⌥↑ |
-| Last Third | Right third | ⌃⌥→ |
-| Restore | Back to the size the window had | ⌃⌥↓ |
-| Left Half | Left half | ⌃⌥⇧← |
-| Right Half | Right half | ⌃⌥⇧→ |
-| Expand | Almost the whole screen, centred (90 %) | ⌃⌥⇧↑ |
-| Center | A smaller window in the middle (60 %) | ⌃⌥⇧↓ |
+There are five shortcuts to remember. Four are the arrows, and pressing one again gives the next size:
 
-Thirds are on the arrows with ⌃⌥; the same arrows with ⇧ give halves and sizes. Every shortcut can be changed in Settings.
+| Shortcut | First press | Again | And again |
+| --- | --- | --- | --- |
+| ⌃⌥← | Left half | Left third | Left two thirds |
+| ⌃⌥→ | Right half | Right third | Right two thirds |
+| ⌃⌥↑ | Expand (90 % of the screen) | Center third | Center (a smaller window in the middle) |
+| ⌃⌥↓ | Restore: back to the size the window had | | |
 
-Press a shortcut again and the window takes the next size: a third becomes a half and then two thirds, on the left, in the center and on the right. This can be turned off.
+The fifth, ⌃⌥Space, opens the panel: every position of the menu floating in the middle of the screen, each with a key under it. Press that key, or click, and the window goes there. The keys sit on the keyboard the way the diagrams sit on the panel (1 2 3 4, Q W E R, A S D F); the arrow keys and Return work too, and Esc or a click anywhere else closes it.
+
+<img src="docs/panel.png" width="366" alt="The panel: twelve layout diagrams in three rows, each with a key under it, Center Third highlighted">
+
+Every shortcut can be changed in Settings, any position can have one of its own, and the repeating can be turned off.
 
 ### More positions
 
-Those eight are only what the menu starts with. Settings → Positions shows the menu on top and, below it, everything else you can add: two thirds, fourths, three fourths, top and bottom halves, corners, sixths and Fill. Click one, or drag it up, and it joins the menu; select it there to give it a shortcut, move it or remove it. And if the one you want is not there, you draw it: drag across a small screen and that is where the window will go.
+The menu and the panel start with twelve positions. Settings → Positions shows the menu on top and, below it, everything else you can add: two thirds, fourths, three fourths, top and bottom halves, corners, sixths and Fill. Click one, or drag it up, and it joins the menu; select it there to give it a shortcut, move it or remove it. And if the one you want is not there, you draw it: drag across a small screen and that is where the window will go.
 
 <img src="docs/positions.png" width="460" alt="Settings, Positions tab: the menu's positions on top with their shortcuts, and the ones that can be added below">
 
@@ -81,7 +81,7 @@ Open them from the menu (⌘,) or by opening Tyler again while it is running. Th
 
 - **Positions:** what is in the menu on top, and what can be added below. Select a position of the menu to change its shortcut: click the shortcut and press the new keys; Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so. Only the positions in the menu have a working shortcut.
 - **Workspaces:** your saved groups.
-- **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), whether pressing a shortcut again changes the size, Launch at login, and a button that restores the default menu, shortcuts and sizes (workspaces and the positions you drew are not touched).
+- **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), the shortcut that shows the panel, whether pressing a shortcut again changes the size, Launch at login, and a button that restores the default menu, shortcuts and sizes (workspaces and the positions you drew are not touched).
 
 The values are kept in the app's preferences (`defaults read com.pdepablo.tyler`).
 
@@ -99,11 +99,11 @@ build/Tyler.app/Contents/MacOS/Tyler left-half
 
 - `status` says whether it has Accessibility access, where its icon is, and which shortcuts the system refused.
 - `shortcuts` lists every command's shortcut.
-- `settings` opens the Settings window.
+- `settings` opens the Settings window, and `panel` opens or closes the panel.
 - `workspaces` lists the saved workspaces, `capture` says which windows it would save right now (without saving anything), and `apply <name>` applies one.
 - A command's id (`first-third`, `left-half`, `last-three-fourths`, `top-right`, `restore`… any position of the library, in the menu or not) moves the window in front and reports from where to where.
 
-To look at the interface without opening it, `Tyler --render-ui <folder>` draws the menu's grid, the three Settings tabs and the drawing sheet into PNGs.
+To look at the interface without opening it, `Tyler --render-ui <folder>` draws the menu's grid, the panel, the three Settings tabs and the drawing sheet into PNGs.
 
 ## Make it yours
 
@@ -113,7 +113,8 @@ To look at the interface without opening it, `Tyler --render-ui <folder>` draws 
 | `Sources/Settings.swift` | What is saved: the menu, shortcuts, drawn positions, gap, sizes and workspaces |
 | `Sources/WindowMover.swift` | Reads and moves windows through the Accessibility API; saves and applies workspaces |
 | `Sources/HotKeys.swift` | Global shortcuts |
-| `Sources/Picker.swift` | The menu's grid and the diagram of each position |
+| `Sources/Picker.swift` | The grid of positions, small in the menu and large with keys in the panel, and the diagram of each position |
+| `Sources/Panel.swift` | The floating panel that ⌃⌥Space opens |
 | `Sources/SettingsWindow.swift` | The Settings window and the sheet to draw a position (SwiftUI, loaded only when it opens) |
 | `Sources/AppDelegate.swift` | The menu bar menu and the launch |
 | `Sources/Icon.swift` | The menu bar icon and the app icon, both drawn in code |

@@ -37,8 +37,17 @@ final class Settings {
 
     /// The command's own shortcut unless Settings changed it; nil when it was cleared.
     func shortcut(for command: Command) -> Shortcut? {
-        guard let saved = store.dictionary(forKey: "shortcuts")?[command.id] as? [String: Any] else {
-            return command.shortcut
+        shortcut(id: command.id, default: command.shortcut)
+    }
+
+    /// The shortcut that opens the panel.
+    var panelShortcut: Shortcut? {
+        shortcut(id: "panel", default: Commands.panelShortcut)
+    }
+
+    private func shortcut(id: String, default fallback: Shortcut?) -> Shortcut? {
+        guard let saved = store.dictionary(forKey: "shortcuts")?[id] as? [String: Any] else {
+            return fallback
         }
         guard let code = saved["code"] as? Int, let modifiers = saved["modifiers"] as? Int,
               let key = saved["key"] as? String
@@ -137,6 +146,7 @@ final class Settings {
             name += " + \(placements.count - 2) more"
         }
         let taken = Commands.everything.compactMap { shortcut(for: $0) } + all.compactMap(\.shortcut)
+            + [panelShortcut].compactMap { $0 }
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                       kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
         let free = digits.enumerated().lazy.map { index, code in

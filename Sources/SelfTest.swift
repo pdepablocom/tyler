@@ -83,9 +83,11 @@ enum SelfTest {
 
         check(Set(Commands.library.map(\.id)).count == Commands.library.count, "command ids are unique")
         let keys = Commands.library.compactMap(\.shortcut).map { "\($0.keyCode) \($0.modifiers)" }
-        check(Set(keys).count == keys.count && keys.count == Commands.defaults.count, "default shortcuts are unique")
-        check(Commands.defaults.allSatisfy { id in Commands.library.contains { $0.id == id && $0.shortcut != nil } },
-              "every default command exists and has a shortcut")
+        check(Set(keys).count == keys.count && keys.count == 4, "four default shortcuts, all different")
+        check(Commands.defaults.allSatisfy { id in Commands.library.contains { $0.id == id } }, "every default command exists")
+        check(Commands.defaults.prefix(4).allSatisfy { id in Commands.find(id)?.shortcut != nil },
+              "the first row of the menu has the shortcuts")
+        check(Commands.rings.allSatisfy { ring in Commands.find(ring[0])?.shortcut != nil }, "every ring starts on a shortcut")
         check(Commands.rings.joined().allSatisfy { id in Commands.library.contains { $0.id == id } }, "rings name real commands")
 
         // The library's fractions.
@@ -97,15 +99,17 @@ enum SelfTest {
         check(frame("top-center-sixth", in: area) == CGRect(x: 480, y: 25, width: 480, height: 438), "top center sixth")
 
         // Pressing a shortcut again walks its ring and comes back.
-        if let third = Commands.find("first-third"), let half = Commands.find("left-half") {
-            check(Commands.step(0, from: third).id == "first-third" && Commands.step(1, from: third).id == "left-half"
-                && Commands.step(2, from: third).id == "first-two-thirds" && Commands.step(3, from: third).id == "first-third",
-                  "ring from a third")
-            check(Commands.step(1, from: half).id == "first-two-thirds" && Commands.step(2, from: half).id == "first-third",
+        if let half = Commands.find("left-half"), let third = Commands.find("first-third") {
+            check(Commands.step(0, from: half).id == "left-half" && Commands.step(1, from: half).id == "first-third"
+                && Commands.step(2, from: half).id == "first-two-thirds" && Commands.step(3, from: half).id == "left-half",
                   "ring from a half")
+            check(Commands.step(1, from: third).id == "first-two-thirds" && Commands.step(2, from: third).id == "left-half",
+                  "ring from a third")
         }
-        if let expand = Commands.find("expand") {
-            check(Commands.step(4, from: expand).id == "expand", "a command outside a ring stays")
+        if let expand = Commands.find("expand"), let fill = Commands.find("fill") {
+            check(Commands.step(1, from: expand).id == "center-third" && Commands.step(2, from: expand).id == "center",
+                  "ring from Expand")
+            check(Commands.step(4, from: fill).id == "fill", "a command outside a ring stays")
         }
 
         // A drag in the drawing sheet covers whole cells of its 12 by 6 grid.
@@ -121,7 +125,8 @@ enum SelfTest {
         check(Shortcut(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey), key: " ").label == "⌘Space", "space label")
 
         let left = Commands.find("left-half")?.shortcut
-        check(left?.label == "⌃⌥⇧←", "shortcut label")
+        check(left?.label == "⌃⌥←", "shortcut label")
+        check(Commands.panelShortcut.label == "⌃⌥Space", "panel shortcut label")
         check(Shortcut(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | controlKey), key: "k").label == "⌃⌘K", "letter label")
 
         print(failures == 0 ? "OK  all checks passed" : "\(failures) checks failed")

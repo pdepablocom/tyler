@@ -74,6 +74,7 @@ final class SettingsModel: ObservableObject {
         for command in everything {
             shortcuts[command.id] = Settings.shared.shortcut(for: command)
         }
+        shortcuts["panel"] = Settings.shared.panelShortcut
         active = Commands.all
         library = everything.filter { command in !active.contains { $0.id == command.id } }
         if !active.contains(where: { $0.id == selected }) {
@@ -735,9 +736,19 @@ struct SettingsView: View {
             }
 
             Section {
+                HStack(spacing: 12) {
+                    Text("Show the panel")
+                    Spacer()
+                    recorder("panel", shortcut: model.shortcuts["panel"], name: "Panel")
+                }
+            } footer: {
+                footnote("The panel floats in the middle of the screen with every position of the menu. Press the key under one, or click it. Esc closes it.")
+            }
+
+            Section {
                 Toggle("Pressing a shortcut again changes the size", isOn: $model.cycles)
             } footer: {
-                footnote("A third becomes a half and then two thirds, on the left, in the center and on the right.")
+                footnote("The left and right arrows give a half, then a third, then two thirds. The up arrow gives Expand, then the center third, then Center.")
             }
 
             Section {

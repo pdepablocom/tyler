@@ -38,6 +38,8 @@ if let flag = arguments.firstIndex(of: "--render-ui"), let folder = arguments[(f
         ("menu-light-hover.png", picker.snapshot(hovering: 2, dark: false)),
         ("menu-dark-hover.png", picker.snapshot(hovering: 6, dark: true)),
         ("menu-wide.png", picker.snapshot(hovering: 4, dark: false, width: 230)),
+        ("panel-light.png", PanelController.snapshot(hovering: 5, dark: false)),
+        ("panel-dark.png", PanelController.snapshot(hovering: nil, dark: true)),
         ("settings-positions.png", SettingsWindow.snapshot(.positions)),
         ("settings-positions-all.png", SettingsWindow.snapshot(.positions, height: 900)),
         ("settings-editor.png", SettingsWindow.editorSnapshot()),

@@ -4,6 +4,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let mover = WindowMover()
     private let hotKeys = HotKeys()
     private let picker = PickerView()
+    private let panel = PanelController()
     private var statusItem: NSStatusItem!
     private var settings: SettingsWindow?
     /// Commands whose shortcut the system refused.
@@ -12,6 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         registerShortcuts()
         picker.onPick = { [weak self] command in self?.pick(command) }
+        // The panel has closed by now; the app in front never stopped being in front.
+        panel.onPick = { [weak self] command in
+            DispatchQueue.main.async { self?.mover.run(command) }
+        }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = Icon.menuBar
@@ -51,6 +56,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             if !registered {
                 failed.insert(command.id)
+            }
+        }
+        if let shortcut = Settings.shared.panelShortcut {
+            let registered = hotKeys.add(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers) { [weak self] in
+                self?.panel.toggle()
+            }
+            if !registered {
+                failed.insert("panel")
             }
         }
         for workspace in Settings.shared.workspaces {
@@ -234,12 +247,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Remote.answer("Accessibility access: \(access). Menu bar icon at x \(Int(frame.minX)), "
                 + "\(statusItem.isVisible ? "visible" : "hidden"). Shortcuts unavailable: \(unavailable).")
         } else if name == "shortcuts" {
-            Remote.answer(Commands.all.map { command in
+            Remote.answer((["panel \(Settings.shared.panelShortcut?.label ?? "none")"] + Commands.all.map { command in
                 "\(command.id) \(Settings.shared.shortcut(for: command)?.label ?? "none")"
-            }.joined(separator: ", "))
+            }).joined(separator: ", "))
         } else if name == "settings" {
             showSettings()
             Remote.answer("Settings opened")
+        } else if name == "panel" {
+            panel.toggle()
+            Remote.answer(panel.isOpen ? "Panel opened" : "Panel closed")
         } else if name == "positions" {
             showPositions()
             Remote.answer("Positions opened")
@@ -266,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else if let command = Commands.find(name) {
             Remote.answer(mover.run(command, askForAccess: false))
         } else {
-            Remote.answer("unknown command \(name); there are: status, shortcuts, settings, positions, workspaces, capture, apply <workspace>, "
+            Remote.answer("unknown command \(name); there are: status, shortcuts, panel, settings, positions, workspaces, capture, apply <workspace>, "
                 + Commands.everything.map(\.id).joined(separator: ", "))
         }
     }

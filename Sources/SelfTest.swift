@@ -12,7 +12,7 @@ enum SelfTest {
             }
         }
         func frame(_ id: String, in area: CGRect, gap: CGFloat = 0) -> CGRect {
-            if case .region(let region)? = Commands.all.first(where: { $0.id == id })?.action {
+            if case .region(let region)? = Commands.find(id)?.action {
                 return Geometry.frame(region, in: area, gap: gap)
             }
             check(false, "command \(id) is a region")
@@ -81,10 +81,41 @@ enum SelfTest {
         check(Geometry.flip(above, primaryHeight: 900) == CGRect(x: 0, y: -1080, width: 1920, height: 1080), "flip a display above")
         check(Geometry.flip(Geometry.flip(above, primaryHeight: 900), primaryHeight: 900) == above, "flip twice")
 
-        check(Set(Commands.all.map(\.id)).count == Commands.all.count, "command ids are unique")
-        let keys = Commands.all.compactMap(\.shortcut).map { "\($0.keyCode) \($0.modifiers)" }
-        check(Set(keys).count == Commands.all.count, "default shortcuts are unique")
-        let left = Commands.all.first { $0.id == "left-half" }?.shortcut
+        check(Set(Commands.library.map(\.id)).count == Commands.library.count, "command ids are unique")
+        let keys = Commands.library.compactMap(\.shortcut).map { "\($0.keyCode) \($0.modifiers)" }
+        check(Set(keys).count == keys.count && keys.count == Commands.defaults.count, "default shortcuts are unique")
+        check(Commands.defaults.allSatisfy { id in Commands.library.contains { $0.id == id && $0.shortcut != nil } },
+              "every default command exists and has a shortcut")
+        check(Commands.rings.joined().allSatisfy { id in Commands.library.contains { $0.id == id } }, "rings name real commands")
+
+        // The library's fractions.
+        check(frame("first-two-thirds", in: area) == CGRect(x: 0, y: 25, width: 960, height: 875), "first two thirds")
+        check(frame("center-two-thirds", in: area) == CGRect(x: 240, y: 25, width: 960, height: 875), "center two thirds")
+        check(frame("last-three-fourths", in: area) == CGRect(x: 360, y: 25, width: 1080, height: 875), "last three fourths")
+        check(frame("center-half", in: area) == CGRect(x: 360, y: 25, width: 720, height: 875), "center half")
+        check(frame("bottom-right", in: area).origin == CGPoint(x: 720, y: 463), "bottom right")
+        check(frame("top-center-sixth", in: area) == CGRect(x: 480, y: 25, width: 480, height: 438), "top center sixth")
+
+        // Pressing a shortcut again walks its ring and comes back.
+        if let third = Commands.find("first-third"), let half = Commands.find("left-half") {
+            check(Commands.step(0, from: third).id == "first-third" && Commands.step(1, from: third).id == "left-half"
+                && Commands.step(2, from: third).id == "first-two-thirds" && Commands.step(3, from: third).id == "first-third",
+                  "ring from a third")
+            check(Commands.step(1, from: half).id == "first-two-thirds" && Commands.step(2, from: half).id == "first-third",
+                  "ring from a half")
+        }
+        if let expand = Commands.find("expand") {
+            check(Commands.step(4, from: expand).id == "expand", "a command outside a ring stays")
+        }
+
+        // A drag in the drawing sheet covers whole cells of its 12 by 6 grid.
+        let sheet = CGSize(width: 384, height: 240)
+        check(PositionEditor.region(from: CGPoint(x: 5, y: 5), to: CGPoint(x: 250, y: 235), in: sheet)
+            == CGRect(x: 0, y: 0, width: 8.0 / 12, height: 1), "drawing two thirds")
+        check(PositionEditor.region(from: CGPoint(x: 380, y: 230), to: CGPoint(x: 200, y: 130), in: sheet)
+            == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5), "drawing backwards")
+
+        let left = Commands.find("left-half")?.shortcut
         check(left?.label == "⌃⌥⇧←", "shortcut label")
         check(Shortcut(keyCode: UInt32(kVK_ANSI_K), modifiers: UInt32(cmdKey | controlKey), key: "k").label == "⌃⌘K", "letter label")
 

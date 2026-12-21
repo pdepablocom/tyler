@@ -60,7 +60,7 @@ final class PickerView: NSView {
     /// Painted behind the grid in snapshots, where there is no menu underneath.
     var backdrop: NSColor?
 
-    private let commands = Commands.all
+    private var commands = Commands.all
     private var hovered: Int? {
         didSet {
             if hovered != oldValue { needsDisplay = true }
@@ -82,6 +82,14 @@ final class PickerView: NSView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// Reads the menu's commands again and grows or shrinks to the rows they need.
+    func reload() {
+        commands = Commands.all
+        let rows = CGFloat((commands.count + Self.columns - 1) / Self.columns)
+        setFrameSize(NSSize(width: frame.width, height: Self.header + rows * Self.row + Self.bottom))
+        needsDisplay = true
+    }
 
     override var isFlipped: Bool { true }
 

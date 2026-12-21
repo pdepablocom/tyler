@@ -6,7 +6,7 @@ import SwiftUI
 /// What the Settings window shows and changes. The saved values live in `Settings`.
 final class SettingsModel: ObservableObject {
     enum Tab: Hashable {
-        case shortcuts, workspaces, general
+        case positions, workspaces, general
     }
 
     struct Problem {
@@ -14,7 +14,21 @@ final class SettingsModel: ObservableObject {
         let message: String
     }
 
-    @Published var tab = Tab.shortcuts
+    @Published var tab = Tab.positions
+    /// Whether the sheet to draw a position is open. Each time it opens it starts empty.
+    @Published var drawing = false {
+        didSet {
+            if drawing {
+                draft.region = nil
+                draft.name = ""
+            }
+        }
+    }
+    let draft = PositionEditor.Draft()
+    @Published var cycles: Bool { didSet { Settings.shared.cycles = cycles } }
+    /// The commands in the menu, and the ones waiting in the library.
+    @Published private(set) var active: [Command] = []
+    @Published private(set) var library: [Command] = []
     @Published var gap: Double { didSet { Settings.shared.gap = gap } }
     @Published var expand: Double { didSet { Settings.shared.expand = expand } }
     @Published var center: Double { didSet { Settings.shared.center = center } }
@@ -45,14 +59,18 @@ final class SettingsModel: ObservableObject {
         gap = Settings.shared.gap
         expand = Settings.shared.expand
         center = Settings.shared.center
+        cycles = Settings.shared.cycles
         load()
     }
 
     private func load() {
         shortcuts = [:]
-        for command in Commands.all {
+        let everything = Commands.everything
+        for command in everything {
             shortcuts[command.id] = Settings.shared.shortcut(for: command)
         }
+        active = Commands.all
+        library = everything.filter { command in !active.contains { $0.id == command.id } }
         workspaces = Settings.shared.workspaces
     }
 
@@ -138,6 +156,61 @@ final class SettingsModel: ObservableObject {
         }
         Settings.shared.workspaces = all
         load()
+    }
+
+    // MARK: - Positions
+
+    /// Puts a position from the library in the menu. If its shortcut is already in use
+    /// there, it arrives without one.
+    func add(_ command: Command) {
+        stopRecording()
+        if let shortcut = shortcuts[command.id] {
+            let taken = active.contains { shortcuts[$0.id]?.matches(shortcut) == true }
+                || workspaces.contains { $0.shortcut?.matches(shortcut) == true }
+            if taken {
+                Settings.shared.setShortcut(nil, for: command.id)
+            }
+        }
+        Settings.shared.enabled = active.map(\.id) + [command.id]
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    /// Takes a position out of the menu. It goes back to the library.
+    func remove(_ command: Command) {
+        stopRecording()
+        Settings.shared.enabled = active.map(\.id).filter { $0 != command.id }
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    /// Saves a position the user drew and puts it in the menu.
+    func saveDrawing(named name: String, region: CGRect) {
+        var custom = Settings.shared.customPositions
+        let title = name.trimmingCharacters(in: .whitespaces)
+        let position = CustomPosition(
+            id: "custom-" + UUID().uuidString.lowercased(),
+            title: title.isEmpty ? "Custom \(custom.count + 1)" : title, region: region
+        )
+        custom.append(position)
+        Settings.shared.customPositions = custom
+        Settings.shared.enabled = active.map(\.id) + [position.id]
+        drawing = false
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    /// Deletes a drawn position for good, wherever it is.
+    func delete(_ command: Command) {
+        stopRecording()
+        Settings.shared.customPositions = Settings.shared.customPositions.filter { $0.id != command.id }
+        Settings.shared.enabled = Settings.shared.enabled.filter { $0 != command.id }
+        load()
+        unavailable = applyShortcuts()
+    }
+
+    func isCustom(_ command: Command) -> Bool {
+        command.id.hasPrefix("custom-")
     }
 
     // MARK: - Workspaces
@@ -250,6 +323,7 @@ final class SettingsModel: ObservableObject {
         gap = Settings.shared.gap
         expand = Settings.shared.expand
         center = Settings.shared.center
+        cycles = Settings.shared.cycles
         load()
         unavailable = applyShortcuts()
     }
@@ -292,11 +366,13 @@ private struct Diagram: View {
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    /// Taller in snapshots, to see a whole tab without scrolling.
+    var height: CGFloat = 524
 
     var body: some View {
         VStack(spacing: 0) {
             Picker("Section", selection: $model.tab) {
-                Text("Shortcuts").tag(SettingsModel.Tab.shortcuts)
+                Text("Positions").tag(SettingsModel.Tab.positions)
                 Text("Workspaces").tag(SettingsModel.Tab.workspaces)
                 Text("General").tag(SettingsModel.Tab.general)
             }
@@ -308,14 +384,22 @@ struct SettingsView: View {
 
             Group {
                 switch model.tab {
-                case .shortcuts: shortcuts
+                case .positions: positions
                 case .workspaces: workspaces
                 case .general: general
                 }
             }
             .formStyle(.grouped)
         }
-        .frame(width: 460, height: 524)
+        .frame(width: 460, height: height)
+        .sheet(isPresented: $model.drawing) {
+            PositionEditor(
+                number: Settings.shared.customPositions.count + 1,
+                save: { name, region in model.saveDrawing(named: name, region: region) },
+                cancel: { model.drawing = false },
+                draft: model.draft
+            )
+        }
         .alert(model.problem?.title ?? "", isPresented: Binding(
             get: { model.problem != nil },
             set: { if !$0 { model.problem = nil } }
@@ -326,29 +410,95 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Shortcuts
+    // MARK: - Positions
 
-    private var shortcuts: some View {
+    private func diagram(_ command: Command) -> Diagram {
+        Diagram(
+            regions: Settings.shared.region(for: command.action).map { [$0] } ?? [],
+            symbol: command.action == .restore ? "arrow.uturn.backward" : nil
+        )
+    }
+
+    private var positions: some View {
         Form {
             Section {
-                // The menu's order, with Restore moved to the end of the list.
-                ForEach(Commands.all.filter { $0.action != .restore } + Commands.all.filter { $0.action == .restore },
-                        id: \.id) { command in
+                ForEach(model.active, id: \.id) { command in
                     HStack(spacing: 12) {
-                        Diagram(
-                            regions: Settings.shared.region(for: command.action).map { [$0] } ?? [],
-                            symbol: command.action == .restore ? "arrow.uturn.backward" : nil
-                        )
-                        .frame(width: 26, height: 20)
+                        diagram(command)
+                            .frame(width: 26, height: 20)
                         Text(command.title)
+                            .lineLimit(1)
                         Spacer()
                         recorder(command.id, shortcut: model.shortcuts[command.id], name: command.title)
+                        Button {
+                            model.remove(command)
+                        } label: {
+                            Image(systemName: "minus.circle.fill")
+                                .foregroundStyle(.tertiary)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Take \(command.title) out of the menu")
+                        .accessibilityLabel("Take \(command.title) out of the menu")
                     }
                 }
+            } header: {
+                Text("In the Menu")
             } footer: {
                 footnote("Click a shortcut and press the new keys. Delete clears it and Esc cancels.")
             }
+
+            Section {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 10) {
+                    Button {
+                        model.drawing = true
+                    } label: {
+                        tile("Draw Your Own…") {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+                                Image(systemName: "plus")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    ForEach(model.library, id: \.id) { command in
+                        Button {
+                            model.add(command)
+                        } label: {
+                            tile(command.title) { diagram(command) }
+                        }
+                        .buttonStyle(.plain)
+                        .help("Add \(command.title) to the menu")
+                        .contextMenu {
+                            if model.isCustom(command) {
+                                Button("Delete \(command.title)", role: .destructive) { model.delete(command) }
+                            }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Add a Position")
+            } footer: {
+                footnote("Click one to put it in the menu and give it a shortcut, or draw your own.")
+            }
         }
+    }
+
+    /// One cell of the library: a diagram over its name.
+    private func tile<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 5) {
+            content()
+                .frame(width: 39, height: 30)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(2, reservesSpace: true)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
     }
 
     /// The button that shows a shortcut and records a new one.
@@ -408,7 +558,7 @@ struct SettingsView: View {
                                 get: { placement.position },
                                 set: { model.setPosition($0, of: placement.id, in: workspace.id) }
                             )) {
-                                ForEach(Positions.all, id: \.id) { position in
+                                ForEach(Positions.offered(with: placement.position), id: \.id) { position in
                                     Text(position.title).tag(String?.some(position.id))
                                 }
                                 Divider()
@@ -471,6 +621,12 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Pressing a shortcut again changes the size", isOn: $model.cycles)
+            } footer: {
+                footnote("A third becomes a half and then two thirds, on the left, in the center and on the right.")
+            }
+
+            Section {
                 Toggle("Launch at login", isOn: Binding(
                     get: { model.launchAtLogin },
                     set: { model.setLaunchAtLogin($0) }
@@ -483,7 +639,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Button("Restore Default Shortcuts and Sizes") { model.restoreDefaults() }
+                Button("Restore the Default Menu, Shortcuts and Sizes") { model.restoreDefaults() }
             }
         }
     }
@@ -527,6 +683,108 @@ struct SettingsView: View {
     }
 }
 
+/// Draws a position: drag across a small screen divided in twelve columns and six rows, which
+/// is enough for halves, thirds, fourths and sixths.
+struct PositionEditor: View {
+    private static let columns = 12
+    private static let rows = 6
+
+    /// What is being drawn. It lives outside the view because this project is built without
+    /// Xcode, whose compiler plugins `@State` needs.
+    final class Draft: ObservableObject {
+        @Published var region: CGRect?
+        @Published var name = ""
+    }
+
+    let number: Int
+    let save: (String, CGRect) -> Void
+    let cancel: () -> Void
+    @ObservedObject var draft: Draft
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Draw a Position")
+                .font(.headline)
+            GeometryReader { proxy in
+                let size = proxy.size
+                ZStack(alignment: .topLeading) {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                    Path { path in
+                        for column in 1..<Self.columns {
+                            let x = size.width * CGFloat(column) / CGFloat(Self.columns)
+                            path.move(to: CGPoint(x: x, y: 0))
+                            path.addLine(to: CGPoint(x: x, y: size.height))
+                        }
+                        for row in 1..<Self.rows {
+                            let y = size.height * CGFloat(row) / CGFloat(Self.rows)
+                            path.move(to: CGPoint(x: 0, y: y))
+                            path.addLine(to: CGPoint(x: size.width, y: y))
+                        }
+                    }
+                    .stroke(Color.primary.opacity(0.1), lineWidth: 1)
+                    if let region = draft.region {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.accentColor)
+                            .frame(width: region.width * size.width - 6, height: region.height * size.height - 6)
+                            .offset(x: region.minX * size.width + 3, y: region.minY * size.height + 3)
+                    }
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.8), lineWidth: 2)
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                    draft.region = Self.region(from: drag.startLocation, to: drag.location, in: size)
+                })
+            }
+            .frame(width: 384, height: 240)
+            .accessibilityLabel("Screen. Drag to draw where the window goes.")
+
+            Text(summary)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            TextField("Name", text: $draft.name, prompt: Text("Custom \(number)"))
+                .textFieldStyle(.roundedBorder)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { cancel() }
+                    .keyboardShortcut(.cancelAction)
+                Button("Add to Menu") {
+                    if let region = draft.region {
+                        save(draft.name, region)
+                    }
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(draft.region == nil)
+            }
+        }
+        .padding(20)
+        .frame(width: 424)
+    }
+
+    private var summary: String {
+        guard let region = draft.region else { return "Drag across the screen to draw where the window goes." }
+        let width = Int((region.width * CGFloat(Self.columns)).rounded())
+        let height = Int((region.height * CGFloat(Self.rows)).rounded())
+        return "\(width) of \(Self.columns) columns wide, \(height) of \(Self.rows) rows tall."
+    }
+
+    /// The cells a drag covers, from the one it started in to the one it is over.
+    static func region(from start: CGPoint, to end: CGPoint, in size: CGSize) -> CGRect {
+        func cell(_ value: CGFloat, _ length: CGFloat, _ count: Int) -> Int {
+            min(max(Int(value / length * CGFloat(count)), 0), count - 1)
+        }
+        let c0 = cell(min(start.x, end.x), size.width, columns)
+        let c1 = cell(max(start.x, end.x), size.width, columns)
+        let r0 = cell(min(start.y, end.y), size.height, rows)
+        let r1 = cell(max(start.y, end.y), size.height, rows)
+        return CGRect(
+            x: CGFloat(c0) / CGFloat(columns), y: CGFloat(r0) / CGFloat(rows),
+            width: CGFloat(c1 - c0 + 1) / CGFloat(columns), height: CGFloat(r1 - r0 + 1) / CGFloat(rows)
+        )
+    }
+}
+
 /// The Settings window. It is built when opened and let go when closed, so SwiftUI costs
 /// nothing while Tyler sits in the menu bar.
 final class SettingsWindow: NSObject, NSWindowDelegate {
@@ -562,7 +820,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     /// One tab of the window as a PNG, drawn without showing it, for `Tyler --render-ui`.
-    static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false) -> Data? {
+    static func snapshot(_ tab: SettingsModel.Tab, dark: Bool = false, height: CGFloat = 524) -> Data? {
         let model = SettingsModel()
         model.tab = tab
         if model.workspaces.isEmpty {
@@ -571,9 +829,21 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
                 Placement(bundleID: "com.tinyspeck.slackmacgap", name: "Slack", position: "last-two-thirds", region: .zero),
             ], shortcut: Shortcut(keyCode: 18, modifiers: UInt32(controlKey | optionKey), key: "1"))])
         }
-        let host = NSHostingView(rootView: SettingsView(model: model))
+        return picture(of: SettingsView(model: model, height: height), size: NSSize(width: 460, height: height), dark: dark)
+    }
+
+    /// The drawing sheet with a position already drawn.
+    static func editorSnapshot() -> Data? {
+        let draft = PositionEditor.Draft()
+        draft.region = CGRect(x: 0, y: 0, width: 0.75, height: 1)
+        let editor = PositionEditor(number: 1, save: { _, _ in }, cancel: {}, draft: draft)
+        return picture(of: editor, size: NSSize(width: 424, height: 420), dark: false)
+    }
+
+    private static func picture<Content: View>(of view: Content, size: NSSize, dark: Bool) -> Data? {
+        let host = NSHostingView(rootView: view)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 524),
+            contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled], backing: .buffered, defer: false
         )
         window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)

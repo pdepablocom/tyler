@@ -45,9 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         failed = []
         for command in Commands.all {
             guard let shortcut = Settings.shared.shortcut(for: command) else { continue }
-            let action = command.action
             let registered = hotKeys.add(keyCode: shortcut.keyCode, modifiers: shortcut.modifiers) { [weak self] in
-                self?.mover.run(action)
+                self?.mover.run(command)
             }
             if !registered {
                 failed.insert(command.id)
@@ -140,7 +139,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.isHidden = trusted
         }
         picker.idleTitle = NSWorkspace.shared.frontmostApplication?.localizedName ?? "No window in front"
-        picker.needsDisplay = true
+        picker.reload()
 
         for item in menu.items where item.tag == Self.workspaceTag {
             menu.removeItem(item)
@@ -166,7 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func pick(_ command: Command) {
         statusItem.menu?.cancelTracking()
         // The menu closes first; the app that was in front keeps its focused window.
-        DispatchQueue.main.async { [mover] in mover.run(command.action) }
+        DispatchQueue.main.async { [mover] in mover.run(command) }
     }
 
     @objc private func applyWorkspace(_ sender: NSMenuItem) {
@@ -249,11 +248,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 Remote.answer("no workspace named \(wanted)")
             }
-        } else if let command = Commands.all.first(where: { $0.id == name }) {
-            Remote.answer(mover.run(command.action, askForAccess: false))
+        } else if let command = Commands.find(name) {
+            Remote.answer(mover.run(command, askForAccess: false))
         } else {
             Remote.answer("unknown command \(name); there are: status, shortcuts, settings, workspaces, capture, apply <workspace>, "
-                + Commands.all.map(\.id).joined(separator: ", "))
+                + Commands.everything.map(\.id).joined(separator: ", "))
         }
     }
 }

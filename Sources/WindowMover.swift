@@ -10,6 +10,8 @@ final class WindowMover {
 
     /// Where each window was before its first tile, for Restore.
     private var memory: [Memory] = []
+    /// The last command run, to tell a shortcut pressed again on the same window.
+    private var last: (window: AXUIElement, command: String, step: Int, placed: CGRect)?
     /// Places the apps of a workspace that were still opening when it was applied.
     private var pending: Timer?
 
@@ -24,21 +26,21 @@ final class WindowMover {
     /// Runs a command on the window in front. The text says what happened, for `Tyler <command>`
     /// in a terminal; shortcuts and the menu ignore it and beep when nothing can be done.
     @discardableResult
-    func run(_ action: Action, askForAccess: Bool = true) -> String {
+    func run(_ command: Command, askForAccess: Bool = true) -> String {
         guard Self.isTrusted else {
             if askForAccess {
                 Self.askForAccess()
             }
             return "no Accessibility access"
         }
-        let result = perform(action)
+        let result = perform(command)
         if !result.moved {
             NSSound.beep()
         }
         return result.text
     }
 
-    private func perform(_ action: Action) -> (moved: Bool, text: String) {
+    private func perform(_ pressed: Command) -> (moved: Bool, text: String) {
         guard let window = focusedWindow(), let current = frame(of: window) else {
             return (false, "no window in front")
         }
@@ -47,8 +49,17 @@ final class WindowMover {
         }
         let app = NSWorkspace.shared.frontmostApplication?.localizedName ?? "window"
 
-        switch action {
+        // The same shortcut again, on a window still where it was left: the next size.
+        var step = 0
+        if Settings.shared.cycles, let last, last.command == pressed.id,
+           CFEqual(last.window, window), near(last.placed, current) {
+            step = last.step + 1
+        }
+        let command = Commands.step(step, from: pressed)
+
+        switch command.action {
         case .restore:
+            last = nil
             guard let i = memoryIndex(of: window) else {
                 return (false, "nothing to restore")
             }
@@ -57,7 +68,7 @@ final class WindowMover {
             return (true, "\(app): \(describe(current)) -> \(describe(frame(of: window) ?? .zero))")
 
         case .region, .expand, .center:
-            guard let region = Settings.shared.region(for: action), let area = visibleArea(for: current) else {
+            guard let region = Settings.shared.region(for: command.action), let area = visibleArea(for: current) else {
                 return (false, "no display")
             }
             let target = Geometry.frame(region, in: area, gap: Settings.shared.gap)
@@ -68,7 +79,8 @@ final class WindowMover {
             if let i = memoryIndex(of: window) {
                 memory[i].placed = placed
             }
-            return (true, "\(app): \(describe(current)) -> \(describe(placed)), asked for \(describe(target))")
+            last = (window, pressed.id, step, placed)
+            return (true, "\(app): \(command.title), \(describe(current)) -> \(describe(placed)), asked for \(describe(target))")
         }
     }
 

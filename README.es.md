@@ -19,6 +19,12 @@ App de barra de menús para macOS que coloca la ventana activa en tercios, mitad
 
 Los tercios van en las flechas con ⌃⌥; las mismas flechas con ⇧ hacen las mitades y los tamaños. Todos los atajos se cambian en Ajustes.
 
+Al pulsar otra vez el mismo atajo, la ventana pasa al tamaño siguiente: un tercio se vuelve una mitad y luego dos tercios, a la izquierda, en el centro y a la derecha. Se puede desactivar.
+
+### Más posiciones
+
+Esos ocho son solo los que trae el menú al empezar. En Ajustes → Positions hay una biblioteca con dos tercios, cuartos, tres cuartos, mitades de arriba y abajo, esquinas, sextos y Fill; un clic la mete en el menú, lista para darle un atajo. Y si la que se busca no está, se dibuja: se arrastra sobre una pantalla en miniatura y ahí irá la ventana.
+
 ## El menú
 
 El icono de la barra abre una rejilla con un dibujo por comando. Al pasar el puntero, la línea de arriba dice el nombre y el atajo; un clic coloca la ventana que esté delante. Mientras no se señala nada, esa línea dice de qué app es la ventana que se va a mover. Debajo están los workspaces guardados y «Save Workspace…».
@@ -37,9 +43,9 @@ Límites: mueve una ventana por app (la principal); una ventana a pantalla compl
 
 Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marcha. Tienen tres pestañas:
 
-- **Shortcuts:** clic en un atajo y se pulsan las teclas nuevas. Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa.
+- **Positions:** lo que hay en el menú, cada cosa con su atajo, y la biblioteca para añadir más o dibujar las propias. Clic en un atajo y se pulsan las teclas nuevas; Delete lo quita y Esc cancela. Un atajo solo vale para un comando o un workspace: dárselo a otro se lo quita al primero. Si otra app ya lo tiene, la fila lo avisa. Solo las posiciones que están en el menú tienen atajo en uso.
 - **Workspaces:** los grupos guardados.
-- **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), Launch at login y el botón que devuelve atajos y tamaños a los de fábrica (los workspaces no se tocan).
+- **General:** el hueco entre ventanas y alrededor de la pantalla (0 a 24 pt), cuánto ocupa Expand (70 a 100 %), cuánto ocupa Center (40 a 80 %), si repetir un atajo cambia el tamaño, Launch at login y el botón que devuelve el menú, los atajos y los tamaños a los de fábrica (los workspaces y las posiciones dibujadas no se tocan).
 
 Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tyler`).
 
@@ -75,9 +81,9 @@ build/Tyler.app/Contents/MacOS/Tyler left-half
 - `shortcuts` lista el atajo de cada comando.
 - `settings` abre la ventana de ajustes.
 - `workspaces` lista los workspaces guardados, `capture` dice qué ventanas guardaría ahora mismo (sin guardar nada) y `apply <nombre>` aplica uno.
-- El id de un comando (`first-third`, `center-third`, `last-third`, `restore`, `left-half`, `right-half`, `expand`, `center`) mueve la ventana que esté delante y devuelve de dónde a dónde.
+- El id de un comando (`first-third`, `left-half`, `last-three-fourths`, `top-right`, `restore`… cualquier posición de la biblioteca, esté o no en el menú) mueve la ventana que esté delante y devuelve de dónde a dónde.
 
-Para revisar la interfaz sin abrirla, `Tyler --render-ui <carpeta>` dibuja la rejilla del menú y las tres pestañas de ajustes en PNG.
+Para revisar la interfaz sin abrirla, `Tyler --render-ui <carpeta>` dibuja la rejilla del menú, las tres pestañas de ajustes y la hoja de dibujo en PNG.
 
 ## Icono
 
@@ -87,16 +93,16 @@ Una pieza alta a la izquierda y dos a la derecha, desiguales, un poco giradas y 
 
 | Archivo | Qué hace |
 | --- | --- |
-| `Sources/Layout.swift` | Los comandos, sus atajos de fábrica, las posiciones de un workspace y la geometría |
-| `Sources/Settings.swift` | Lo que se guarda: atajos, hueco, tamaños y workspaces |
+| `Sources/Layout.swift` | La biblioteca de posiciones, sus atajos de fábrica, los ciclos al repetir un atajo y la geometría |
+| `Sources/Settings.swift` | Lo que se guarda: el menú, los atajos, las posiciones dibujadas, hueco, tamaños y workspaces |
 | `Sources/WindowMover.swift` | Lee y mueve ventanas con la API de Accesibilidad; guarda y aplica workspaces |
 | `Sources/HotKeys.swift` | Atajos globales |
 | `Sources/Picker.swift` | La rejilla del menú y los dibujos de cada posición |
-| `Sources/SettingsWindow.swift` | La ventana de ajustes (SwiftUI, solo se carga al abrirla) |
+| `Sources/SettingsWindow.swift` | La ventana de ajustes y la hoja para dibujar una posición (SwiftUI, solo se carga al abrirla) |
 | `Sources/AppDelegate.swift` | El menú de la barra y el arranque |
 | `Sources/Icon.swift` | El icono de la barra de menús y el del `.app` |
 | `Sources/Remote.swift` | Las órdenes que llegan desde la terminal |
 | `Sources/SelfTest.swift` | Comprobaciones de geometría |
 | `Sources/main.swift` | Decide entre abrir la app, pasar una orden desde la terminal o las herramientas de compilación |
 
-Para añadir un comando basta una línea en `Commands.all` de `Layout.swift`: aparece en el menú, en Ajustes y en la terminal. Las posiciones que puede tomar una app en un workspace están en `Positions.all`.
+Para añadir una posición basta una línea en `Commands.library` de `Layout.swift`: aparece en la biblioteca, en los workspaces y en la terminal. `Commands.defaults` es lo que trae el menú al empezar y `Commands.rings`, lo que recorre un atajo repetido.

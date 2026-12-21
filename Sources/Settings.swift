@@ -57,9 +57,31 @@ final class Settings {
         store.set(all, forKey: "shortcuts")
     }
 
-    /// Restores shortcuts and sizes. Workspaces are the user's own work and stay.
+    /// Whether pressing a shortcut again moves on to the next size of its ring.
+    var cycles: Bool {
+        get { store.object(forKey: "cycles") as? Bool ?? true }
+        set { store.set(newValue, forKey: "cycles") }
+    }
+
+    /// The ids of the commands in the menu, in its order.
+    var enabled: [String] {
+        get { store.stringArray(forKey: "enabled") ?? Commands.defaults }
+        set { store.set(newValue, forKey: "enabled") }
+    }
+
+    /// The positions the user drew.
+    var customPositions: [CustomPosition] {
+        get {
+            guard let data = store.data(forKey: "custom") else { return [] }
+            return (try? JSONDecoder().decode([CustomPosition].self, from: data)) ?? []
+        }
+        set { store.set(try? JSONEncoder().encode(newValue), forKey: "custom") }
+    }
+
+    /// Restores the menu, the shortcuts and the sizes. Workspaces and drawn positions are the
+    /// user's own work and stay.
     func reset() {
-        for key in ["gap", "expand", "center", "shortcuts"] {
+        for key in ["gap", "expand", "center", "shortcuts", "enabled", "cycles"] {
             store.removeObject(forKey: key)
         }
     }
@@ -95,8 +117,11 @@ final class Settings {
     }
 
     /// The position a saved region is, give or take two percent of the screen.
-    func position(matching region: CGRect) -> Position? {
-        Positions.all.first { position in
+    func position(matching region: CGRect) -> Command? {
+        // The ones in the menu first, so a window is recognised as a position the user knows.
+        let menu = enabled
+        let ordered = Positions.all.filter { menu.contains($0.id) } + Positions.all.filter { !menu.contains($0.id) }
+        return ordered.first { position in
             guard let other = self.region(for: position.action) else { return false }
             return abs(other.minX - region.minX) < 0.02 && abs(other.maxX - region.maxX) < 0.02
                 && abs(other.minY - region.minY) < 0.02 && abs(other.maxY - region.maxY) < 0.02
@@ -111,7 +136,7 @@ final class Settings {
         if placements.count > 2 {
             name += " + \(placements.count - 2) more"
         }
-        let taken = Commands.all.compactMap { shortcut(for: $0) } + all.compactMap(\.shortcut)
+        let taken = Commands.everything.compactMap { shortcut(for: $0) } + all.compactMap(\.shortcut)
         let digits = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
                       kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9]
         let free = digits.enumerated().lazy.map { index, code in

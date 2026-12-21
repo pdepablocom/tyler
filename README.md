@@ -6,7 +6,7 @@
 
 A small macOS menu bar app that puts the window in front in a third, a half or the middle of the screen, with a shortcut or from a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
 
-I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,400 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
+I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,900 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
 
 <img src="docs/menu.png" width="184" alt="The menu: a grid of eight layout diagrams, with Last Third highlighted">
 
@@ -24,6 +24,16 @@ I wanted my own window tiler with only the commands I use, so I had it made in a
 | Center | A smaller window in the middle (60 %) | ⌃⌥⇧↓ |
 
 Thirds are on the arrows with ⌃⌥; the same arrows with ⇧ give halves and sizes. Every shortcut can be changed in Settings.
+
+Press a shortcut again and the window takes the next size: a third becomes a half and then two thirds, on the left, in the center and on the right. This can be turned off.
+
+### More positions
+
+Those eight are only what the menu starts with. Settings → Positions has a library with two thirds, fourths, three fourths, top and bottom halves, corners, sixths and Fill; click one and it joins the menu, ready for a shortcut. And if the one you want is not there, you draw it: drag across a small screen and that is where the window will go.
+
+<img src="docs/library.png" width="460" alt="The library in Settings: a grid of diagrams, from Draw Your Own to sixths and Fill">
+
+<img src="docs/editor.png" width="424" alt="The sheet to draw a position: a screen in a grid with nine of twelve columns filled">
 
 ## Install
 
@@ -69,9 +79,9 @@ Limits: it moves one window per app (the main one); a full-screen window is left
 
 Open them from the menu (⌘,) or by opening Tyler again while it is running. There are three tabs:
 
-- **Shortcuts:** click a shortcut and press the new keys. Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so.
+- **Positions:** what is in the menu, each with its shortcut, and the library to add more or draw your own. Click a shortcut and press the new keys; Delete clears it and Esc cancels. A shortcut belongs to one command or workspace: giving it to another takes it from the first. If another app already has it, the row says so. Only the positions in the menu have a working shortcut.
 - **Workspaces:** your saved groups.
-- **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), Launch at login, and a button that restores the default shortcuts and sizes (workspaces are not touched).
+- **General:** the gap between windows and around the screen (0 to 24 pt), how much Expand takes (70 to 100 %), how much Center takes (40 to 80 %), whether pressing a shortcut again changes the size, Launch at login, and a button that restores the default menu, shortcuts and sizes (workspaces and the positions you drew are not touched).
 
 The values are kept in the app's preferences (`defaults read com.pdepablo.tyler`).
 
@@ -91,27 +101,27 @@ build/Tyler.app/Contents/MacOS/Tyler left-half
 - `shortcuts` lists every command's shortcut.
 - `settings` opens the Settings window.
 - `workspaces` lists the saved workspaces, `capture` says which windows it would save right now (without saving anything), and `apply <name>` applies one.
-- A command's id (`first-third`, `center-third`, `last-third`, `restore`, `left-half`, `right-half`, `expand`, `center`) moves the window in front and reports from where to where.
+- A command's id (`first-third`, `left-half`, `last-three-fourths`, `top-right`, `restore`… any position of the library, in the menu or not) moves the window in front and reports from where to where.
 
-To look at the interface without opening it, `Tyler --render-ui <folder>` draws the menu's grid and the three Settings tabs into PNGs.
+To look at the interface without opening it, `Tyler --render-ui <folder>` draws the menu's grid, the three Settings tabs and the drawing sheet into PNGs.
 
 ## Make it yours
 
 | File | What it does |
 | --- | --- |
-| `Sources/Layout.swift` | The commands, their default shortcuts, the positions of a workspace and the geometry |
-| `Sources/Settings.swift` | What is saved: shortcuts, gap, sizes and workspaces |
+| `Sources/Layout.swift` | The library of positions, their default shortcuts, the rings a repeated shortcut walks, and the geometry |
+| `Sources/Settings.swift` | What is saved: the menu, shortcuts, drawn positions, gap, sizes and workspaces |
 | `Sources/WindowMover.swift` | Reads and moves windows through the Accessibility API; saves and applies workspaces |
 | `Sources/HotKeys.swift` | Global shortcuts |
 | `Sources/Picker.swift` | The menu's grid and the diagram of each position |
-| `Sources/SettingsWindow.swift` | The Settings window (SwiftUI, loaded only when it opens) |
+| `Sources/SettingsWindow.swift` | The Settings window and the sheet to draw a position (SwiftUI, loaded only when it opens) |
 | `Sources/AppDelegate.swift` | The menu bar menu and the launch |
 | `Sources/Icon.swift` | The menu bar icon and the app icon, both drawn in code |
 | `Sources/Remote.swift` | The commands that arrive from a terminal |
 | `Sources/SelfTest.swift` | Checks of the geometry, run by `build.sh` |
 | `Sources/main.swift` | Decides between the app, a terminal command and the build's own tools |
 
-A new command is one line in `Commands.all` in `Layout.swift`: it shows up in the menu, in Settings and in the terminal. The positions an app can take in a workspace are in `Positions.all`. The icon's glass is a handful of numbers in `Icon.Glass`.
+A new position is one line in `Commands.library` in `Layout.swift`: it shows up in the library, in workspaces and in the terminal. `Commands.defaults` is what the menu starts with and `Commands.rings` is what a repeated shortcut walks. The icon's glass is a handful of numbers in `Icon.Glass`.
 
 ## License
 

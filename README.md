@@ -6,7 +6,7 @@
 
 A small macOS menu bar app that puts the window in front in a third, a half or the middle of the screen, with a shortcut or from a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
 
-I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,900 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
+I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 2,800 lines of Swift in eleven files, small enough to read in one sitting and to change into yours.
 
 <img src="docs/menu.png" width="184" alt="The menu: a grid of eight layout diagrams, with Last Third highlighted">
 

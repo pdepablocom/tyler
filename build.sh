@@ -10,8 +10,9 @@ BIN="$APP/Contents/MacOS/Tyler"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-# Apple silicon only, optimised as one module, with unused code and local symbols removed.
-swiftc -O -wmo -swift-version 5 -target arm64-apple-macos13.0 \
+# Apple silicon only, optimised for size as one module, with unused code and local symbols
+# removed. Nothing here is slow enough for speed to matter more than a smaller binary.
+swiftc -Osize -wmo -swift-version 5 -target arm64-apple-macos13.0 \
   -Xlinker -dead_strip -o "$BIN" Sources/*.swift
 strip -x "$BIN"
 cp Info.plist "$APP/Contents/Info.plist"

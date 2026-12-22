@@ -6,7 +6,7 @@
 
 A small macOS menu bar app that puts the window in front in a half, a third or the middle of the screen, with four arrows, a floating panel or a visual menu. It also saves groups of apps, each in its place, and puts them back with one shortcut.
 
-I wanted my own window tiler with only the commands I use, so I had it made in an evening with Claude Code. If you want it, here it is. It is about 3,200 lines of Swift in twelve files, small enough to read in one sitting and to change into yours.
+I was tired of apps like Rectangle and wanted my own: only what I use, as small as it can be, and mine to change. So I had it made in a couple of evenings with Claude Code. If you want it, here it is. It is about 3,200 lines of Swift in twelve files, small enough to read in one sitting and to change into yours.
 
 <img src="docs/menu.png" width="184" alt="The menu: a grid of twelve layout diagrams in three rows, with Expand highlighted">
 
@@ -35,9 +35,34 @@ The menu and the panel start with twelve positions. Settings → Positions shows
 
 <img src="docs/editor.png" width="424" alt="The sheet to draw a position: a screen in a grid with nine of twelve columns filled">
 
+## How small it is
+
+Measured on the version in this repository, on an Apple silicon Mac with macOS 27:
+
+| | |
+| --- | --- |
+| The app on disk | 1.0 MB |
+| The download | 0.7 MB |
+| Memory while it waits in the menu bar | 14 MB |
+| Processor and energy while it waits | 0 |
+
+It does nothing until a shortcut is pressed: no timers, no polling, no helper processes. The Settings window is the one heavy part (SwiftUI); it is loaded only when opened, and takes about 30 MB that stay in use until Tyler is quit.
+
 ## Install
 
-There is no download: you build it yourself, which takes one command and a few seconds. You need a Mac with Apple silicon, macOS 13 or later, and Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed.
+You need a Mac with Apple silicon and macOS 13 or later. It has only been used on macOS 27.
+
+### Download it
+
+1. Download `Tyler.zip` from the [latest release](https://github.com/pdepablocom/tyler/releases/latest), open it, and move Tyler to your Applications folder.
+2. Open it. macOS will refuse the first time, because Tyler is not signed with an Apple developer account. Go to System Settings → Privacy & Security, scroll down to the line about Tyler, and click Open Anyway.
+3. Turn Tyler on in System Settings → Privacy & Security → Accessibility. Without that permission it cannot move windows.
+
+Its icon appears in the menu bar: a tall tile with two smaller ones beside it.
+
+### Or build it yourself
+
+It takes one command and a few seconds, with Apple's Command Line Tools (`xcode-select --install`). Xcode is not needed.
 
 ```bash
 git clone https://github.com/pdepablocom/tyler.git && cd tyler && ./build.sh
@@ -47,9 +72,7 @@ git clone https://github.com/pdepablocom/tyler.git && cd tyler && ./build.sh
 open build/Tyler.app
 ```
 
-The first time, turn Tyler on in System Settings → Privacy & Security → Accessibility. Without that permission it cannot move windows. Move `build/Tyler.app` to Applications if you want to keep it there.
-
-It has only been used on macOS 27.
+Then turn Tyler on under Accessibility, as above.
 
 ### Keeping the permission when you rebuild
 

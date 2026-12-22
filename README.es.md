@@ -47,6 +47,29 @@ Se abren desde el menú (⌘,) o abriendo Tyler otra vez cuando ya está en marc
 
 Los valores se guardan en las preferencias de la app (`defaults read com.pdepablo.tyler`).
 
+## Cuánto ocupa
+
+Medido en la versión de este repositorio, en un Mac con Apple silicon y macOS 27:
+
+| | |
+| --- | --- |
+| La app en disco | 1,0 MB |
+| La descarga | 0,7 MB |
+| Memoria mientras espera en la barra de menús | 14 MB |
+| Procesador y energía mientras espera | 0 |
+
+No hace nada hasta que se pulsa un atajo: sin temporizadores, sin consultas periódicas y sin procesos auxiliares. La ventana de ajustes es la única parte pesada (SwiftUI); se carga solo al abrirla y ocupa unos 30 MB que siguen en uso hasta que se cierra Tyler.
+
+## Instalar
+
+Hace falta un Mac con Apple silicon y macOS 13 o posterior. Solo se ha usado en macOS 27.
+
+1. Descargar `Tyler.zip` de la [última versión](https://github.com/pdepablocom/tyler/releases/latest), abrirlo y mover Tyler a la carpeta Aplicaciones.
+2. Abrirla. La primera vez macOS se negará, porque Tyler no está firmada con una cuenta de desarrollador de Apple. En Ajustes del Sistema → Privacidad y seguridad, bajar hasta la línea que habla de Tyler y pulsar «Abrir igualmente».
+3. Activar Tyler en Ajustes del Sistema → Privacidad y seguridad → Accesibilidad. Sin ese permiso no puede mover ventanas.
+
+Su icono aparece en la barra de menús: una pieza alta con dos más pequeñas al lado.
+
 ## Compilar y abrir
 
 ```bash
